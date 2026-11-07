@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CompanyConnect.Api/CompanyConnect.Api.csproj" />
+    <Project Path="src/CompanyConnect.Application/CompanyConnect.Application.csproj" />
+    <Project Path="src/CompanyConnect.Domain/CompanyConnect.Domain.csproj" />
+    <Project Path="src/CompanyConnect.Infrastructure/CompanyConnect.Infrastructure.csproj" />
+    <Project Path="src/CompanyConnect.Web/CompanyConnect.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CompanyConnect.Tests/CompanyConnect.Tests.csproj" />
+  </Folder>
+</Solution>
