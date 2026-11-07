@@ -1,0 +1,52 @@
+using CompanyConnect.Domain.Entities;
+
+namespace CompanyConnect.Application.Posts;
+
+public record CreateCommentCommand(Guid PostId, string Content);
+public record CommentDto(Guid Id, Guid PostId, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
+
+public interface ICommentRepository
+{
+    Task<bool> PostExistsAsync(Guid postId, CancellationToken ct = default);
+    Task AddAsync(Comment comment, CancellationToken ct = default);
+    Task<IReadOnlyList<CommentDto>> GetByPostAsync(Guid postId, CancellationToken ct = default);
+}
+
+public class CreateCommentHandler(ICommentRepository comments, ICurrentUser currentUser)
+{
+    public const int MaxLength = 2000;
+
+    public async Task<CommentDto> HandleAsync(CreateCommentCommand cmd, CancellationToken ct = default)
+    {
+        var content = cmd.Content?.Trim();
+        if (cmd.PostId == Guid.Empty)
+            throw new ArgumentException("Post ID is required.");
+        if (string.IsNullOrWhiteSpace(content))
+            throw new ArgumentException("Comment content cannot be empty.");
+        if (content.Length > MaxLength)
+            throw new ArgumentException($"Comment content cannot exceed {MaxLength} characters.");
+        if (!await comments.PostExistsAsync(cmd.PostId, ct))
+            throw new KeyNotFoundException("Post not found.");
+
+        var comment = new Comment
+        {
+            PostId = cmd.PostId,
+            AuthorId = currentUser.UserId,
+            Content = content
+        };
+        await comments.AddAsync(comment, ct);
+
+        return new CommentDto(comment.Id, comment.PostId, comment.AuthorId,
+            currentUser.DisplayName, comment.Content, comment.CreatedAt);
+    }
+}
+
+public class GetCommentsHandler(ICommentRepository comments)
+{
+    public Task<IReadOnlyList<CommentDto>> HandleAsync(Guid postId, CancellationToken ct = default)
+    {
+        if (postId == Guid.Empty)
+            throw new ArgumentException("Post ID is required.");
+        return comments.GetByPostAsync(postId, ct);
+    }
+}
