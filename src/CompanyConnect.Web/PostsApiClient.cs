@@ -3,6 +3,8 @@
 namespace CompanyConnect.Web;
 
 public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
+public record CommentDto(Guid Id, Guid PostId, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
+public record ReactionSummaryDto(Guid PostId, string Type, int Count, bool CurrentUserReacted);
 
 public class PostsApiClient(HttpClient http)
 {
@@ -19,5 +21,24 @@ public class PostsApiClient(HttpClient http)
 
         var body = await response.Content.ReadFromJsonAsync<ErrorBody>();
         return body?.Error ?? "Could not publish the post.";
+    }
+
+    public async Task<List<CommentDto>> GetCommentsAsync(Guid postId)
+        => await http.GetFromJsonAsync<List<CommentDto>>($"api/posts/{postId}/comments") ?? [];
+
+    public async Task<string?> CreateCommentAsync(Guid postId, string content)
+    {
+        var response = await http.PostAsJsonAsync($"api/posts/{postId}/comments", new { content });
+        if (response.IsSuccessStatusCode) return null;
+
+        var body = await response.Content.ReadFromJsonAsync<ErrorBody>();
+        return body?.Error ?? "Could not publish the comment.";
+    }
+
+    public async Task<ReactionSummaryDto?> ToggleLikeAsync(Guid postId)
+    {
+        var response = await http.PostAsJsonAsync($"api/posts/{postId}/reactions", new { type = "Like" });
+        if (!response.IsSuccessStatusCode) return null;
+        return await response.Content.ReadFromJsonAsync<ReactionSummaryDto>();
     }
 }

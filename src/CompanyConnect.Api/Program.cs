@@ -12,6 +12,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Default")!);
 builder.Services.AddScoped<CreatePostHandler>();
 builder.Services.AddScoped<GetFeedHandler>();
+builder.Services.AddScoped<CreateCommentHandler>();
+builder.Services.AddScoped<GetCommentsHandler>();
+builder.Services.AddScoped<ToggleReactionHandler>();
 
 var app = builder.Build();
 

@@ -8,6 +8,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 {
     public DbSet<User> Users => Set<User>();
     public DbSet<Post> Posts => Set<Post>();
+    public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<Reaction> Reactions => Set<Reaction>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -29,6 +31,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(x => x.Content).HasMaxLength(2000).IsRequired();
             e.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId);
             e.HasIndex(x => x.CreatedAt);
+        });
+
+        b.Entity<Comment>(e =>
+        {
+            e.Property(x => x.Content).HasMaxLength(2000).IsRequired();
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.PostId, x.CreatedAt });
+        });
+
+        b.Entity<Reaction>(e =>
+        {
+            e.Property(x => x.Type).HasMaxLength(50).IsRequired();
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.PostId, x.UserId, x.Type }).IsUnique();
         });
     }
 }
