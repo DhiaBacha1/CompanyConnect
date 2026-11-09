@@ -1,7 +1,10 @@
 ﻿// DependencyInjection.cs
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Application.Groups;
+using CompanyConnect.Application.Notifications;
+using CompanyConnect.Application.Profiles;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace CompanyConnect.Infrastructure;
@@ -11,11 +14,23 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString)
     {
         services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
+        services.AddHttpContextAccessor();
+        services.AddIdentityCore<ApplicationUser>(options =>
+            {
+                options.User.RequireUniqueEmail = true;
+                options.Password.RequiredLength = 6;
+            })
+            .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
         services.AddScoped<IReactionRepository, ReactionRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
-        services.AddScoped<ICurrentUser, DevCurrentUser>();
+        services.AddScoped<IGroupInvitationRepository, GroupInvitationRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<INotificationPublisher, SignalRNotificationPublisher>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IProfileReader, ProfileReader>();
+        services.AddScoped<ICurrentUser, AuthenticatedCurrentUser>();
         return services;
     }
 }

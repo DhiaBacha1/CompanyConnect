@@ -1,15 +1,30 @@
 using CompanyConnect.Web.Components;
+using CompanyConnect.Web;
+using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddScoped<ProtectedSessionStorage>();
 
+builder.Services.AddScoped<AuthTokenStore>();
+builder.Services.AddTransient<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.AuthApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));
 builder.Services.AddHttpClient<CompanyConnect.Web.PostsApiClient>(c =>
-    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
 builder.Services.AddHttpClient<CompanyConnect.Web.GroupsApiClient>(c =>
-    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.NotificationsApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.ProfileApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
 
 var app = builder.Build();
 
@@ -21,7 +36,8 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 
 app.UseAntiforgery();
 

@@ -1,0 +1,20 @@
+namespace CompanyConnect.Domain.Entities;
+
+public enum NotificationType
+{
+    GroupInvitation,
+    Comment,
+    Reaction
+}
+
+public class Notification
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public User? User { get; set; }
+    public NotificationType Type { get; set; }
+    public string Message { get; set; } = "";
+    public string? Link { get; set; }
+    public bool IsRead { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

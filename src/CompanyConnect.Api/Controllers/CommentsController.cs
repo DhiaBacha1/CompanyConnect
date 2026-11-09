@@ -1,4 +1,5 @@
 using CompanyConnect.Application.Posts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyConnect.Api.Controllers;
@@ -6,6 +7,7 @@ namespace CompanyConnect.Api.Controllers;
 public record CreateCommentRequest(string Content);
 
 [ApiController]
+[Authorize]
 [Route("api/posts/{postId:guid}/comments")]
 public class CommentsController(CreateCommentHandler create, GetCommentsHandler get) : ControllerBase
 {

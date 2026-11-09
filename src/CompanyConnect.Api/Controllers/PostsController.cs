@@ -1,4 +1,5 @@
 ﻿using CompanyConnect.Application.Posts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyConnect.Api.Controllers;
@@ -6,6 +7,7 @@ namespace CompanyConnect.Api.Controllers;
 public record CreatePostRequest(string Content);
 
 [ApiController]
+[Authorize]
 [Route("api/posts")]
 public class PostsController(
     CreatePostHandler create,

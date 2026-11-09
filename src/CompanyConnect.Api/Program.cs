@@ -1,12 +1,32 @@
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Application.Groups;
 using CompanyConnect.Infrastructure;
+using CompanyConnect.Application.Notifications;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
+using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
+builder.Services.AddSignalR();
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("Jwt:Key is not configured.");
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            ValidateLifetime = true
+        };
+    });
+builder.Services.AddAuthorization();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -22,6 +42,12 @@ builder.Services.AddScoped<CreateGroupHandler>();
 builder.Services.AddScoped<GetGroupsHandler>();
 builder.Services.AddScoped<GetGroupHandler>();
 builder.Services.AddScoped<JoinGroupHandler>();
+builder.Services.AddScoped<InviteToGroupHandler>();
+builder.Services.AddScoped<GetMyInvitationsHandler>();
+builder.Services.AddScoped<RespondToGroupInvitationHandler>();
+builder.Services.AddScoped<GetGroupMembersHandler>();
+builder.Services.AddScoped<GetNotificationsHandler>();
+builder.Services.AddScoped<MarkNotificationReadHandler>();
 
 var app = builder.Build();
 
@@ -31,10 +57,13 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationsHub>("/hubs/notifications");
 
 app.Run();

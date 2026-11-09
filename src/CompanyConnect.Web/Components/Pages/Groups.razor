@@ -4,11 +4,17 @@
 
 <PageTitle>Groups</PageTitle>
 
-<h1>Groups</h1>
+<div class="page-heading d-flex justify-content-between align-items-end gap-3">
+    <div>
+        <h1>Groups</h1>
+        <p>Find communities that match your interests.</p>
+    </div>
+</div>
 
-<div class="card mb-4">
-    <div class="card-body">
-        <h5 class="card-title">Create a group</h5>
+<div class="social-card mb-4">
+    <div class="social-card-body">
+        <h5 class="card-title">Create a community</h5>
+        <p class="text-muted small">Bring people together around a shared topic.</p>
         <div class="mb-2">
             <input class="form-control" maxlength="100" placeholder="Group name"
                    @bind="newName" @bind:event="oninput" />
@@ -24,7 +30,7 @@
         </div>
         <button class="btn btn-primary" @onclick="CreateAsync"
                 disabled="@(creating || string.IsNullOrWhiteSpace(newName))">
-            Create group
+            @(creating ? "Creating..." : "Create group")
         </button>
     </div>
 </div>
@@ -40,31 +46,31 @@
 }
 else if (groups.Count == 0)
 {
-    <p>No groups yet.</p>
+    <div class="social-card empty-state">No groups yet. Create the first community.</div>
 }
 else
 {
     <div class="row">
         @foreach (var group in groups)
         {
-            <div class="col-md-6 mb-3">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <div class="d-flex justify-content-between">
-                            <h5 class="card-title">
+            <div class="col-md-6 col-xl-4 mb-4">
+                <div class="social-card group-card">
+                    <div class="group-cover"></div>
+                    <div class="social-card-body">
+                        <div class="group-avatar mb-2">@group.Name[..1].ToUpperInvariant()</div>
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <h5 class="card-title mb-1">
                                 <a href="@($"/groups/{group.Id}")">@group.Name</a>
                             </h5>
-                            <span class="badge @(group.IsPublic ? "bg-success" : "bg-secondary")">
+                            <span class="badge @(group.IsPublic ? "badge-public" : "badge-private")">
                                 @(group.IsPublic ? "Public" : "Private")
                             </span>
                         </div>
-                        <p class="card-text">@group.Description</p>
-                        <p class="text-muted mb-2">
-                            Owner: @group.OwnerName · Members: @group.MemberCount
-                        </p>
+                        <p class="card-text text-muted mt-2">@group.Description</p>
+                        <p class="text-muted small mb-3">@group.MemberCount members · Hosted by @group.OwnerName</p>
                         @if (group.IsMember)
                         {
-                            <span class="text-success">You are a member</span>
+                            <span class="text-success fw-semibold">✓ You are a member</span>
                         }
                         else if (group.IsPublic)
                         {

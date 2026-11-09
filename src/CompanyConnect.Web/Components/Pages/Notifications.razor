@@ -1,0 +1,94 @@
+@page "/notifications"
+@implements IAsyncDisposable
+@using CompanyConnect.Web
+@inject NotificationsApiClient Api
+
+<PageTitle>Notifications</PageTitle>
+
+<div class="page-heading">
+    <h1>Notifications</h1>
+    <p>Stay up to date with activity around your account.</p>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger">@error</p>
+}
+
+@if (notifications is null)
+{
+    <p>Loading...</p>
+}
+else if (notifications.Count == 0)
+{
+    <div class="social-card empty-state">You’re all caught up.</div>
+}
+else
+{
+    @foreach (var notification in notifications.OrderByDescending(n => n.CreatedAt))
+    {
+        <div class="social-card mb-3 @(notification.IsRead ? "" : "border-primary")">
+            <div class="social-card-body d-flex align-items-center gap-3">
+                <div class="avatar avatar-sm">!</div>
+                <div class="flex-grow-1">
+                    <p class="mb-1">@notification.Message</p>
+                <small class="text-muted">@notification.CreatedAt.ToLocalTime().ToString("g")</small>
+                </div>
+                @if (!notification.IsRead)
+                {
+                    <button class="btn btn-sm btn-outline-secondary ms-3"
+                            @onclick="() => MarkReadAsync(notification.Id)">
+                        Mark as read
+                    </button>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<NotificationDto>? notifications;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            notifications = await Api.GetAsync();
+            Api.NotificationReceived += OnNotificationReceived;
+            await Api.StartAsync();
+        }
+        catch (HttpRequestException)
+        {
+            notifications = [];
+            error = "Cannot reach the API. Is it running?";
+        }
+    }
+
+    private void OnNotificationReceived(NotificationDto notification)
+    {
+        notifications ??= [];
+        notifications.Insert(0, notification);
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task MarkReadAsync(Guid notificationId)
+    {
+        error = await Api.MarkReadAsync(notificationId);
+        if (error is null)
+        {
+            var index = notifications?.FindIndex(n => n.Id == notificationId) ?? -1;
+            if (index >= 0)
+            {
+                var notification = notifications![index];
+                notifications[index] = notification with { IsRead = true };
+            }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Api.NotificationReceived -= OnNotificationReceived;
+        await Api.DisposeAsync();
+    }
+}

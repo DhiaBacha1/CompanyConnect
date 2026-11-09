@@ -5,7 +5,7 @@
 
 <PageTitle>Group details</PageTitle>
 
-<p><a href="/groups">&larr; Back to groups</a></p>
+<p><a class="text-muted" href="/groups">&larr; Back to groups</a></p>
 
 @if (loading)
 {
@@ -17,20 +17,45 @@ else if (group is null)
 }
 else
 {
-    <div class="card">
-        <div class="card-body">
+    <div class="social-card">
+        <div class="social-card-body">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <h1 class="card-title">@group.Name</h1>
+                    <h1 class="card-title mb-1">@group.Name</h1>
                     <p class="text-muted">Created by @group.OwnerName</p>
                 </div>
-                <span class="badge @(group.IsPublic ? "bg-success" : "bg-secondary")">
+                <span class="badge @(group.IsPublic ? "badge-public" : "badge-private")">
                     @(group.IsPublic ? "Public" : "Private")
                 </span>
             </div>
 
             <p class="card-text" style="white-space: pre-wrap">@group.Description</p>
             <p>Members: @group.MemberCount</p>
+
+            @if (group.IsOwner)
+            {
+                <div class="input-group mb-3">
+                    <input class="form-control" type="email" placeholder="User email to invite"
+                           @bind="inviteEmail" @bind:event="oninput" />
+                    <button class="btn btn-outline-primary" @onclick="InviteAsync"
+                            disabled="@(inviting || string.IsNullOrWhiteSpace(inviteEmail))">
+                        Invite
+                    </button>
+                </div>
+            }
+
+            @if (members is not null)
+            {
+                <details>
+                    <summary>View members</summary>
+                    <ul class="mt-2">
+                        @foreach (var member in members)
+                        {
+                            <li>@member.DisplayName (@member.Email)</li>
+                        }
+                    </ul>
+                </details>
+            }
 
             @if (group.IsMember)
             {
@@ -51,8 +76,8 @@ else
 
     @if (group.IsMember)
     {
-        <div class="card mt-4">
-            <div class="card-body">
+        <div class="social-card mt-4">
+            <div class="social-card-body">
                 <h2 class="h5">Publish in this group</h2>
                 <textarea class="form-control mb-2" rows="3" maxlength="2000"
                           placeholder="Share something with the group..."
@@ -78,16 +103,20 @@ else
     {
         @foreach (var post in posts)
         {
-            <div class="card mb-3">
-                <div class="card-body">
-                    <h6 class="card-subtitle mb-2 text-muted">
-                        @post.AuthorName · @post.CreatedAt.ToLocalTime().ToString("g")
-                    </h6>
-                    <p class="card-text" style="white-space: pre-wrap">@post.Content</p>
-                    <button class="btn btn-sm @(IsLiked(post.Id) ? "btn-primary" : "btn-outline-primary")"
+            <div class="social-card post-card">
+                <div class="social-card-body">
+                    <div class="post-header">
+                        <div class="avatar avatar-sm">@post.AuthorName[..1].ToUpperInvariant()</div>
+                        <div class="author-meta">
+                            <span class="author-name">@post.AuthorName</span>
+                            <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")</span>
+                        </div>
+                    </div>
+                    <p class="post-content">@post.Content</p>
+                    <button class="action-button @(IsLiked(post.Id) ? "is-active" : "")"
                             @onclick="() => ToggleLikeAsync(post.Id)"
                             disabled="@liking.Contains(post.Id)">
-                        Like (@GetLikeCount(post.Id))
+                        @(IsLiked(post.Id) ? "♥" : "♡") Like · @GetLikeCount(post.Id)
                     </button>
 
                     @if (comments.TryGetValue(post.Id, out var postComments))
@@ -129,6 +158,9 @@ else
     private string? error;
     private bool loading = true;
     private bool joining;
+    private bool inviting;
+    private string inviteEmail = "";
+    private List<GroupMemberDto>? members;
     private bool publishing;
     private string newContent = "";
     private List<PostDto>? posts;
@@ -147,8 +179,10 @@ else
         try
         {
             group = await Api.GetGroupAsync(GroupId);
+            members = await Api.GetMembersAsync(GroupId);
             await LoadPostsAsync();
         }
+
         catch (HttpRequestException)
         {
             error = "The group could not be found or the API is unavailable.";
@@ -156,6 +190,26 @@ else
         finally
         {
             loading = false;
+        }
+    }
+
+    private async Task InviteAsync()
+    {
+        inviting = true;
+        error = null;
+        try
+        {
+            error = await Api.InviteAsync(GroupId, inviteEmail);
+            if (error is null)
+                inviteEmail = "";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            inviting = false;
         }
     }
 

@@ -24,7 +24,8 @@ public class GroupRepository(AppDbContext db) : IGroupRepository
                 g.OwnerId,
                 g.Owner!.DisplayName,
                 db.GroupMembers.Count(m => m.GroupId == g.Id),
-                db.GroupMembers.Any(m => m.GroupId == g.Id && m.UserId == userId)))
+                db.GroupMembers.Any(m => m.GroupId == g.Id && m.UserId == userId),
+                g.OwnerId == userId))
             .ToListAsync(ct);
 
     public Task<GroupDto?> GetByIdAsync(Guid groupId, Guid userId, CancellationToken ct = default)
@@ -38,7 +39,8 @@ public class GroupRepository(AppDbContext db) : IGroupRepository
                 g.OwnerId,
                 g.Owner!.DisplayName,
                 db.GroupMembers.Count(m => m.GroupId == g.Id),
-                db.GroupMembers.Any(m => m.GroupId == g.Id && m.UserId == userId)))
+                db.GroupMembers.Any(m => m.GroupId == g.Id && m.UserId == userId),
+                g.OwnerId == userId))
             .SingleOrDefaultAsync(ct);
 
     public Task<bool> IsMemberAsync(Guid groupId, Guid userId, CancellationToken ct = default)

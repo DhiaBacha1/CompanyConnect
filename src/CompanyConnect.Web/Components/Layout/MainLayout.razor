@@ -1,19 +1,39 @@
 ﻿@inherits LayoutComponentBase
+@inject AuthTokenStore AuthTokenStore
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await AuthTokenStore.RestoreAsync();
+    }
+}
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
+<div class="app-shell">
+    <header class="app-topbar">
+        <div class="app-topbar-inner d-flex align-items-center justify-content-between">
+            <a class="brand-mark" href="/">
+                <span class="brand-icon">C</span>
+                <span>CompanyConnect</span>
+            </a>
+            <div class="d-flex align-items-center gap-2">
+                <a class="btn btn-soft btn-sm" href="/notifications">Notifications</a>
+                <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
+            </div>
         </div>
+    </header>
 
-        <article class="content px-4">
+    <div class="app-body">
+        <aside class="app-sidebar">
+        <NavMenu />
+        </aside>
+
+        <main class="app-main">
+            <article class="content">
             @Body
-        </article>
-    </main>
+            </article>
+        </main>
+    </div>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>

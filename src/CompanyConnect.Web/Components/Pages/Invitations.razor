@@ -1,0 +1,90 @@
+@page "/invitations"
+@using CompanyConnect.Web
+@inject GroupsApiClient Api
+
+<PageTitle>Invitations</PageTitle>
+
+<div class="page-heading">
+    <h1>Group invitations</h1>
+    <p>Join communities that your colleagues invited you to.</p>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger">@error</p>
+}
+
+@if (invitations is null)
+{
+    <p>Loading...</p>
+}
+else if (invitations.Count == 0)
+{
+    <div class="social-card empty-state">No pending invitations.</div>
+}
+else
+{
+    @foreach (var invitation in invitations)
+    {
+        <div class="social-card mb-3">
+            <div class="social-card-body">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="group-avatar">@invitation.GroupName[..1].ToUpperInvariant()</div>
+                    <div>
+                <h5>@invitation.GroupName</h5>
+                <p class="text-muted">Invited by @invitation.InvitedByName</p>
+                    </div>
+                </div>
+                <button class="btn btn-primary me-2" @onclick="() => RespondAsync(invitation.Id, true)"
+                        disabled="@processing.Contains(invitation.Id)">
+                    Accept
+                </button>
+                <button class="btn btn-outline-secondary" @onclick="() => RespondAsync(invitation.Id, false)"
+                        disabled="@processing.Contains(invitation.Id)">
+                    Reject
+                </button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private List<GroupInvitationDto>? invitations;
+    private string? error;
+    private readonly HashSet<Guid> processing = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            invitations = await Api.GetInvitationsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            invitations = [];
+            error = "Cannot reach the API. Is it running?";
+        }
+    }
+
+    private async Task RespondAsync(Guid invitationId, bool accept)
+    {
+        processing.Add(invitationId);
+        error = null;
+        try
+        {
+            error = await Api.RespondToInvitationAsync(invitationId, accept);
+            if (error is null)
+                await LoadAsync();
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            processing.Remove(invitationId);
+        }
+    }
+}

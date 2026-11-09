@@ -1,0 +1,52 @@
+@page "/register"
+@inject AuthApiClient Auth
+@inject NavigationManager Navigation
+
+<PageTitle>Register</PageTitle>
+
+<div class="auth-panel social-card">
+    <div class="social-card-body">
+        <div class="text-center mb-4">
+            <div class="brand-icon mx-auto mb-3">C</div>
+            <h1 class="h3">Join the community</h1>
+            <p class="text-muted">Create your CompanyConnect profile.</p>
+        </div>
+        <input class="form-control mb-3" placeholder="Display name" @bind="displayName" />
+        <input class="form-control mb-3" type="email" placeholder="Email" @bind="email" />
+        <input class="form-control mb-3" type="password" placeholder="Password" @bind="password" />
+        <button class="btn btn-primary w-100" @onclick="RegisterAsync" disabled="@loading">
+            @(loading ? "Creating account..." : "Create account")
+        </button>
+        @if (error is not null)
+        {
+            <p class="text-danger mt-3 mb-0">@error</p>
+        }
+    </div>
+</div>
+
+@code {
+    private string displayName = "";
+    private string email = "";
+    private string password = "";
+    private string? error;
+    private bool loading;
+
+    private async Task RegisterAsync()
+    {
+        loading = true;
+        error = null;
+        try
+        {
+            error = await Auth.RegisterAsync(email, password, displayName);
+            if (error is null) Navigation.NavigateTo("/groups");
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

@@ -1,22 +1,28 @@
 ﻿// AppDbContext.cs
 using CompanyConnect.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 
 namespace CompanyConnect.Infrastructure;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>(options)
 {
-    public DbSet<User> Users => Set<User>();
+    public DbSet<User> DomainUsers => Set<User>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
+    public DbSet<GroupInvitation> GroupInvitations => Set<GroupInvitation>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        base.OnModelCreating(b);
+
         b.Entity<User>(e =>
         {
+            e.ToTable("Users");
             e.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
             e.Property(x => x.Email).HasMaxLength(256).IsRequired();
             e.HasData(new User
@@ -74,6 +80,29 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .OnDelete(DeleteBehavior.NoAction);
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<GroupInvitation>(e =>
+        {
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.InvitedUser).WithMany().HasForeignKey(x => x.InvitedUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.InvitedByUser).WithMany().HasForeignKey(x => x.InvitedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.GroupId, x.InvitedUserId, x.Status })
+                .IsUnique()
+                .HasFilter("[Status] = 0");
+            e.HasIndex(x => new { x.InvitedUserId, x.Status });
+        });
+
+        b.Entity<Notification>(e =>
+        {
+            e.Property(x => x.Message).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Link).HasMaxLength(500);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
         });
     }
 }

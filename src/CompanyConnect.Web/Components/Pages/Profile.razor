@@ -1,0 +1,73 @@
+@page "/profile"
+@using CompanyConnect.Web
+@inject ProfileApiClient Api
+
+<PageTitle>My profile</PageTitle>
+
+<div class="page-heading">
+    <h1>My profile</h1>
+    <p>Manage your identity across CompanyConnect.</p>
+</div>
+
+@if (loading)
+{
+    <div class="social-card empty-state">Loading your profile...</div>
+}
+else if (error is not null)
+{
+    <div class="social-card empty-state text-danger">@error</div>
+}
+else if (profile is not null)
+{
+    <div class="social-card profile-card">
+        <div class="group-cover"></div>
+        <div class="social-card-body">
+            <div class="d-flex align-items-end gap-3 profile-summary">
+                <div class="avatar profile-avatar">@profile.DisplayName[..1].ToUpperInvariant()</div>
+                <div>
+                    <h2 class="h3 mb-1">@profile.DisplayName</h2>
+                    <p class="text-muted mb-0">Member since @profile.CreatedAt.ToLocalTime().ToString("MMMM yyyy")</p>
+                </div>
+            </div>
+
+            <div class="row g-3 mt-4">
+                <div class="col-md-6">
+                    <div class="profile-field">
+                        <span class="text-muted small">Display name</span>
+                        <strong>@profile.DisplayName</strong>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="profile-field">
+                        <span class="text-muted small">Email address</span>
+                        <strong>@profile.Email</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ProfileDto? profile;
+    private string? error;
+    private bool loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            profile = await Api.GetAsync();
+            if (profile is null)
+                error = "Your profile could not be found.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Please sign in to view your profile.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+}

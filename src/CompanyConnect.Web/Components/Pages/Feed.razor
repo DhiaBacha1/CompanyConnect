@@ -4,20 +4,35 @@
 
 <PageTitle>Feed</PageTitle>
 
-<h1>Company feed</h1>
+<div class="page-heading">
+    <h1>News feed</h1>
+    <p>Stay connected with your company community.</p>
+</div>
 
-<div class="mb-4">
-    <textarea class="form-control mb-2" rows="3" maxlength="2000"
-              placeholder="What's on your mind?"
-              @bind="newContent" @bind:event="oninput"></textarea>
-    <button class="btn btn-primary" @onclick="PublishAsync"
-            disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
-        Publish
-    </button>
-    @if (error is not null)
-    {
-        <span class="text-danger ms-3">@error</span>
-    }
+<div class="social-card composer">
+    <div class="social-card-body">
+        <div class="composer-header">
+            <div class="avatar">CC</div>
+            <div>
+                <strong>Create a post</strong>
+                <div class="text-muted small">Share an update with your colleagues</div>
+            </div>
+        </div>
+        <textarea class="form-control" rows="3" maxlength="2000"
+                  placeholder="What's on your mind?"
+                  @bind="newContent" @bind:event="oninput"></textarea>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+            <span class="text-muted small">Visible to your CompanyConnect community</span>
+            <button class="btn btn-primary" @onclick="PublishAsync"
+                    disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
+                @(publishing ? "Publishing..." : "Publish")
+            </button>
+        </div>
+        @if (error is not null)
+        {
+            <div class="text-danger mt-2">@error</div>
+        }
+    </div>
 </div>
 
 @if (posts is null)
@@ -26,37 +41,45 @@
 }
 else if (posts.Count == 0)
 {
-    <p>No posts yet. Be the first!</p>
+    <div class="social-card empty-state">No posts yet. Be the first to share something!</div>
 }
 else
 {
     @foreach (var post in posts)
     {
-        <div class="card mb-3">
-            <div class="card-body">
-                <h6 class="card-subtitle mb-2 text-muted">
-                    @post.AuthorName · @post.CreatedAt.ToLocalTime().ToString("g")
-                </h6>
-                <p class="card-text" style="white-space: pre-wrap">@post.Content</p>
-                <div class="d-flex gap-2 mb-3">
-                    <button class="btn btn-sm @(IsLiked(post.Id) ? "btn-primary" : "btn-outline-primary")"
+        <div class="social-card post-card">
+            <div class="social-card-body">
+                <div class="post-header">
+                    <div class="avatar avatar-sm">@post.AuthorName[..1].ToUpperInvariant()</div>
+                    <div class="author-meta">
+                        <span class="author-name">@post.AuthorName</span>
+                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · CompanyConnect</span>
+                    </div>
+                </div>
+                <p class="post-content">@post.Content</p>
+                <div class="post-actions">
+                    <button class="action-button @(IsLiked(post.Id) ? "is-active" : "")"
                             @onclick="() => ToggleLikeAsync(post.Id)"
                             disabled="@liking.Contains(post.Id)">
-                        Like (@GetLikeCount(post.Id))
+                        @(IsLiked(post.Id) ? "♥" : "♡") Like · @GetLikeCount(post.Id)
                     </button>
+                    <button class="action-button" @onclick="() => FocusComment(post.Id)">♡ Comment</button>
                 </div>
                 @if (comments.TryGetValue(post.Id, out var postComments))
                 {
                     @foreach (var comment in postComments)
                     {
-                        <div class="border-top pt-2 mb-2">
-                            <strong>@comment.AuthorName</strong>
-                            <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")</small>
-                            <div style="white-space: pre-wrap">@comment.Content</div>
+                        <div class="comment-row">
+                            <div class="avatar avatar-sm">@comment.AuthorName[..1].ToUpperInvariant()</div>
+                            <div class="comment-bubble">
+                                <strong>@comment.AuthorName</strong>
+                                <div>@comment.Content</div>
+                                <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g")</small>
+                            </div>
                         </div>
                     }
                 }
-                <div class="input-group mt-3">
+                <div class="input-group comment-input">
                     <input class="form-control" maxlength="2000" placeholder="Write a comment..."
                            @bind="commentDrafts[post.Id]" @bind:event="oninput" />
                     <button class="btn btn-outline-secondary" @onclick="() => CommentAsync(post.Id)"
@@ -102,6 +125,12 @@ else
 
     private bool HasComment(Guid postId)
         => commentDrafts.TryGetValue(postId, out var content) && !string.IsNullOrWhiteSpace(content);
+
+    private void FocusComment(Guid postId)
+    {
+        if (!commentDrafts.ContainsKey(postId))
+            commentDrafts[postId] = "";
+    }
 
     private int GetLikeCount(Guid postId)
         => reactions.TryGetValue(postId, out var reaction) ? reaction.Count : 0;

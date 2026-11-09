@@ -5,7 +5,7 @@ namespace CompanyConnect.Application.Groups;
 
 public record CreateGroupCommand(string Name, string Description, bool IsPublic);
 public record GroupDto(Guid Id, string Name, string Description, bool IsPublic,
-    Guid OwnerId, string OwnerName, int MemberCount, bool IsMember);
+    Guid OwnerId, string OwnerName, int MemberCount, bool IsMember, bool IsOwner = false);
 
 public interface IGroupRepository
 {
@@ -44,7 +44,7 @@ public class CreateGroupHandler(IGroupRepository groups, ICurrentUser currentUse
         await groups.AddAsync(group, membership, ct);
 
         return new GroupDto(group.Id, group.Name, group.Description, group.IsPublic,
-            group.OwnerId, currentUser.DisplayName, 1, true);
+            group.OwnerId, currentUser.DisplayName, 1, true, true);
     }
 }
 

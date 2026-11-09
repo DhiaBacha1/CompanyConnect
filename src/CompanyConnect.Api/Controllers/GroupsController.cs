@@ -1,17 +1,22 @@
 using CompanyConnect.Application.Groups;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CompanyConnect.Api.Controllers;
 
 public record CreateGroupRequest(string Name, string Description, bool IsPublic);
+public record InviteToGroupRequest(string Email);
 
 [ApiController]
+[Authorize]
 [Route("api/groups")]
 public class GroupsController(
     CreateGroupHandler create,
     GetGroupsHandler get,
     GetGroupHandler getById,
-    JoinGroupHandler join) : ControllerBase
+    JoinGroupHandler join,
+    InviteToGroupHandler invite,
+    GetGroupMembersHandler members) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<GroupDto>> Create(CreateGroupRequest req, CancellationToken ct)
@@ -63,6 +68,47 @@ public class GroupsController(
         catch (KeyNotFoundException ex)
         {
             return NotFound(new { error = ex.Message });
+        }
+    }
+
+    [HttpPost("{groupId:guid}/invitations")]
+    public async Task<IActionResult> Invite(
+        Guid groupId, InviteToGroupRequest req, CancellationToken ct)
+    {
+        try
+        {
+            await invite.HandleAsync(new InviteToGroupCommand(groupId, req.Email), ct);
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
+
+    [HttpGet("{groupId:guid}/members")]
+    public async Task<ActionResult<IReadOnlyList<GroupMemberDto>>> GetMembers(
+        Guid groupId, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await members.HandleAsync(groupId, ct));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
         }
     }
 }
