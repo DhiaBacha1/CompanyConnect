@@ -43,6 +43,20 @@ else if (profile is not null)
                         <strong>@profile.Email</strong>
                     </div>
                 </div>
+
+            <div class="border-top mt-4 pt-4">
+                <h3 class="h5">Edit profile</h3>
+                <div class="input-group">
+                    <input class="form-control" maxlength="100" @bind="displayName" @bind:event="oninput" />
+                    <button class="btn btn-primary" @onclick="UpdateAsync" disabled="@saving">
+                        @(saving ? "Saving..." : "Save changes")
+                    </button>
+                </div>
+                @if (message is not null)
+                {
+                    <div class="text-success mt-2">@message</div>
+                }
+            </div>
             </div>
         </div>
     </div>
@@ -52,6 +66,9 @@ else if (profile is not null)
     private ProfileDto? profile;
     private string? error;
     private bool loading = true;
+    private bool saving;
+    private string displayName = "";
+    private string? message;
 
     protected override async Task OnInitializedAsync()
     {
@@ -60,6 +77,8 @@ else if (profile is not null)
             profile = await Api.GetAsync();
             if (profile is null)
                 error = "Your profile could not be found.";
+            else
+                displayName = profile.DisplayName;
         }
         catch (HttpRequestException)
         {
@@ -68,6 +87,33 @@ else if (profile is not null)
         finally
         {
             loading = false;
+        }
+    }
+
+    private async Task UpdateAsync()
+    {
+        saving = true;
+        error = null;
+        message = null;
+        try
+        {
+            var result = await Api.UpdateAsync(displayName);
+            if (result.Error is null && result.Profile is not null)
+            {
+                profile = result.Profile;
+                displayName = result.Profile.DisplayName;
+                message = "Profile updated successfully.";
+            }
+            else
+                error = result.Error;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            saving = false;
         }
     }
 }
