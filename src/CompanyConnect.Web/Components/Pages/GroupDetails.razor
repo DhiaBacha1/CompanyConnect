@@ -149,6 +149,15 @@ else
             group = await Api.GetGroupAsync(GroupId);
             await LoadPostsAsync();
         }
+        catch (HttpRequestException)
+        {
+            error = "The group could not be found or the API is unavailable.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
 
     private async Task LoadPostsAsync()
     {
@@ -244,15 +253,6 @@ else
         finally
         {
             liking.Remove(postId);
-        }
-    }
-        catch (HttpRequestException)
-        {
-            error = "The group could not be found or the API is unavailable.";
-        }
-        finally
-        {
-            loading = false;
         }
     }
 

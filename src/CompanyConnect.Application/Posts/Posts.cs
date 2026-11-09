@@ -12,6 +12,44 @@ public interface ICurrentUser
     string DisplayName { get; }
 }
 
+public class CreateGroupPostHandler(IPostRepository posts, ICurrentUser currentUser)
+{
+    public async Task<PostDto> HandleAsync(CreateGroupPostCommand cmd, CancellationToken ct = default)
+    {
+        var content = cmd.Content?.Trim();
+        if (cmd.GroupId == Guid.Empty)
+            throw new ArgumentException("Group ID is required.");
+        if (string.IsNullOrWhiteSpace(content))
+            throw new ArgumentException("Post content cannot be empty.");
+        if (content.Length > CreatePostHandler.MaxLength)
+            throw new ArgumentException($"Post content cannot exceed {CreatePostHandler.MaxLength} characters.");
+        if (!await posts.IsGroupMemberAsync(cmd.GroupId, currentUser.UserId, ct))
+            throw new UnauthorizedAccessException("You must be a group member to publish.");
+
+        var post = new Post
+        {
+            AuthorId = currentUser.UserId,
+            GroupId = cmd.GroupId,
+            Content = content
+        };
+        await posts.AddAsync(post, ct);
+        return new PostDto(post.Id, post.AuthorId, currentUser.DisplayName,
+            post.Content, post.CreatedAt, post.GroupId);
+    }
+}
+
+public class GetGroupFeedHandler(IPostRepository posts, ICurrentUser currentUser)
+{
+    public async Task<IReadOnlyList<PostDto>> HandleAsync(Guid groupId, CancellationToken ct = default)
+    {
+        if (groupId == Guid.Empty)
+            throw new ArgumentException("Group ID is required.");
+        if (!await posts.CanAccessGroupAsync(groupId, currentUser.UserId, ct))
+            throw new UnauthorizedAccessException("You cannot access this group.");
+        return await posts.GetGroupFeedAsync(groupId, ct);
+    }
+}
+
 public interface IPostRepository
 {
     Task AddAsync(Post post, CancellationToken ct = default);
