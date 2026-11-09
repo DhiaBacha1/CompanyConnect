@@ -15,10 +15,25 @@ public class PostRepository(AppDbContext db) : IPostRepository
 
     public async Task<IReadOnlyList<PostDto>> GetFeedAsync(int page, int pageSize, CancellationToken ct = default)
         => await db.Posts.AsNoTracking()
+            .Where(p => p.GroupId == null)
             .OrderByDescending(p => p.CreatedAt)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(p => new PostDto(p.Id, p.AuthorId, p.Author!.DisplayName, p.Content, p.CreatedAt))
+            .Select(p => new PostDto(p.Id, p.AuthorId, p.Author!.DisplayName, p.Content, p.CreatedAt, p.GroupId))
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<PostDto>> GetGroupFeedAsync(Guid groupId, CancellationToken ct = default)
+        => await db.Posts.AsNoTracking()
+            .Where(p => p.GroupId == groupId)
+            .OrderByDescending(p => p.CreatedAt)
+            .Select(p => new PostDto(p.Id, p.AuthorId, p.Author!.DisplayName, p.Content, p.CreatedAt, p.GroupId))
+            .ToListAsync(ct);
+
+    public Task<bool> IsGroupMemberAsync(Guid groupId, Guid userId, CancellationToken ct = default)
+        => db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == userId, ct);
+
+    public Task<bool> CanAccessGroupAsync(Guid groupId, Guid userId, CancellationToken ct = default)
+        => db.Groups.AnyAsync(g => g.Id == groupId &&
+            (g.IsPublic || db.GroupMembers.Any(m => m.GroupId == groupId && m.UserId == userId)), ct);
 }
 
 public class CommentRepository(AppDbContext db) : ICommentRepository

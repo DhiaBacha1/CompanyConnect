@@ -1,4 +1,5 @@
 using CompanyConnect.Application.Posts;
+using CompanyConnect.Application.Groups;
 using CompanyConnect.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +16,12 @@ builder.Services.AddScoped<GetFeedHandler>();
 builder.Services.AddScoped<CreateCommentHandler>();
 builder.Services.AddScoped<GetCommentsHandler>();
 builder.Services.AddScoped<ToggleReactionHandler>();
+builder.Services.AddScoped<CreateGroupPostHandler>();
+builder.Services.AddScoped<GetGroupFeedHandler>();
+builder.Services.AddScoped<CreateGroupHandler>();
+builder.Services.AddScoped<GetGroupsHandler>();
+builder.Services.AddScoped<GetGroupHandler>();
+builder.Services.AddScoped<JoinGroupHandler>();
 
 var app = builder.Build();
 

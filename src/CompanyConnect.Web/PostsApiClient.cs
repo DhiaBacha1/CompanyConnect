@@ -2,7 +2,7 @@
 
 namespace CompanyConnect.Web;
 
-public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
+public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt, Guid? GroupId = null);
 public record CommentDto(Guid Id, Guid PostId, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
 public record ReactionSummaryDto(Guid PostId, string Type, int Count, bool CurrentUserReacted);
 

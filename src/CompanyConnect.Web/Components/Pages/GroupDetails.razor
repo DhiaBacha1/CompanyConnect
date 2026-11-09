@@ -1,0 +1,280 @@
+@page "/groups/{GroupId:guid}"
+@using CompanyConnect.Web
+@inject GroupsApiClient Api
+@inject PostsApiClient PostsApi
+
+<PageTitle>Group details</PageTitle>
+
+<p><a href="/groups">&larr; Back to groups</a></p>
+
+@if (loading)
+{
+    <p>Loading...</p>
+}
+else if (group is null)
+{
+    <p class="text-danger">@error</p>
+}
+else
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <h1 class="card-title">@group.Name</h1>
+                    <p class="text-muted">Created by @group.OwnerName</p>
+                </div>
+                <span class="badge @(group.IsPublic ? "bg-success" : "bg-secondary")">
+                    @(group.IsPublic ? "Public" : "Private")
+                </span>
+            </div>
+
+            <p class="card-text" style="white-space: pre-wrap">@group.Description</p>
+            <p>Members: @group.MemberCount</p>
+
+            @if (group.IsMember)
+            {
+                <p class="text-success">You are a member of this group.</p>
+            }
+            else if (group.IsPublic)
+            {
+                <button class="btn btn-primary" @onclick="JoinAsync" disabled="@joining">
+                    Join group
+                </button>
+            }
+            else
+            {
+                <p class="text-muted">This private group requires an invitation.</p>
+            }
+        </div>
+    </div>
+
+    @if (group.IsMember)
+    {
+        <div class="card mt-4">
+            <div class="card-body">
+                <h2 class="h5">Publish in this group</h2>
+                <textarea class="form-control mb-2" rows="3" maxlength="2000"
+                          placeholder="Share something with the group..."
+                          @bind="newContent" @bind:event="oninput"></textarea>
+                <button class="btn btn-primary" @onclick="PublishAsync"
+                        disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
+                    Publish
+                </button>
+            </div>
+        </div>
+    }
+
+    <h2 class="h4 mt-4">Group posts</h2>
+    @if (posts is null)
+    {
+        <p>Loading posts...</p>
+    }
+    else if (posts.Count == 0)
+    {
+        <p>No posts in this group yet.</p>
+    }
+    else
+    {
+        @foreach (var post in posts)
+        {
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h6 class="card-subtitle mb-2 text-muted">
+                        @post.AuthorName · @post.CreatedAt.ToLocalTime().ToString("g")
+                    </h6>
+                    <p class="card-text" style="white-space: pre-wrap">@post.Content</p>
+                    <button class="btn btn-sm @(IsLiked(post.Id) ? "btn-primary" : "btn-outline-primary")"
+                            @onclick="() => ToggleLikeAsync(post.Id)"
+                            disabled="@liking.Contains(post.Id)">
+                        Like (@GetLikeCount(post.Id))
+                    </button>
+
+                    @if (comments.TryGetValue(post.Id, out var postComments))
+                    {
+                        @foreach (var comment in postComments)
+                        {
+                            <div class="border-top pt-2 mt-3">
+                                <strong>@comment.AuthorName</strong>
+                                <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")</small>
+                                <div style="white-space: pre-wrap">@comment.Content</div>
+                            </div>
+                        }
+                    }
+
+                    <div class="input-group mt-3">
+                        <input class="form-control" maxlength="2000" placeholder="Write a comment..."
+                               @bind="commentDrafts[post.Id]" @bind:event="oninput" />
+                        <button class="btn btn-outline-secondary" @onclick="() => CommentAsync(post.Id)"
+                                disabled="@(commenting.Contains(post.Id) || !HasComment(post.Id))">
+                            Comment
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+}
+
+@if (error is not null && group is not null)
+{
+    <p class="text-danger mt-3">@error</p>
+}
+
+@code {
+    [Parameter]
+    public Guid GroupId { get; set; }
+
+    private GroupDto? group;
+    private string? error;
+    private bool loading = true;
+    private bool joining;
+    private bool publishing;
+    private string newContent = "";
+    private List<PostDto>? posts;
+    private readonly Dictionary<Guid, List<CommentDto>> comments = [];
+    private readonly Dictionary<Guid, string> commentDrafts = [];
+    private readonly Dictionary<Guid, ReactionSummaryDto> reactions = [];
+    private readonly HashSet<Guid> commenting = [];
+    private readonly HashSet<Guid> liking = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        loading = true;
+        error = null;
+        group = null;
+
+        try
+        {
+            group = await Api.GetGroupAsync(GroupId);
+            await LoadPostsAsync();
+        }
+
+    private async Task LoadPostsAsync()
+    {
+        try
+        {
+            posts = await GroupsApiPostsAsync();
+            foreach (var post in posts)
+            {
+                comments[post.Id] = await PostsApi.GetCommentsAsync(post.Id);
+                commentDrafts[post.Id] = "";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            posts = [];
+            error = "The group posts could not be loaded.";
+        }
+    }
+
+    private Task<List<PostDto>> GroupsApiPostsAsync()
+        => Api.GetGroupPostsAsync(GroupId);
+
+    private async Task PublishAsync()
+    {
+        publishing = true;
+        error = null;
+        try
+        {
+            error = await Api.CreateGroupPostAsync(GroupId, newContent);
+            if (error is null)
+            {
+                newContent = "";
+                await LoadPostsAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            publishing = false;
+        }
+    }
+
+    private bool HasComment(Guid postId)
+        => commentDrafts.TryGetValue(postId, out var content) && !string.IsNullOrWhiteSpace(content);
+
+    private int GetLikeCount(Guid postId)
+        => reactions.TryGetValue(postId, out var reaction) ? reaction.Count : 0;
+
+    private bool IsLiked(Guid postId)
+        => reactions.TryGetValue(postId, out var reaction) && reaction.CurrentUserReacted;
+
+    private async Task CommentAsync(Guid postId)
+    {
+        if (!commentDrafts.TryGetValue(postId, out var content)) return;
+        commenting.Add(postId);
+        error = null;
+        try
+        {
+            error = await PostsApi.CreateCommentAsync(postId, content);
+            if (error is null)
+            {
+                commentDrafts[postId] = "";
+                comments[postId] = await PostsApi.GetCommentsAsync(postId);
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            commenting.Remove(postId);
+        }
+    }
+
+    private async Task ToggleLikeAsync(Guid postId)
+    {
+        liking.Add(postId);
+        error = null;
+        try
+        {
+            var result = await PostsApi.ToggleLikeAsync(postId);
+            if (result is not null) reactions[postId] = result;
+            else error = "Could not update the reaction.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            liking.Remove(postId);
+        }
+    }
+        catch (HttpRequestException)
+        {
+            error = "The group could not be found or the API is unavailable.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task JoinAsync()
+    {
+        joining = true;
+        error = null;
+        try
+        {
+            var result = await Api.JoinGroupAsync(GroupId);
+            if (result.Error is null)
+                group = result.Group;
+            else
+                error = result.Error;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            joining = false;
+        }
+    }
+}

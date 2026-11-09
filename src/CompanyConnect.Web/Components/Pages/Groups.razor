@@ -1,0 +1,161 @@
+@page "/groups"
+@using CompanyConnect.Web
+@inject GroupsApiClient Api
+
+<PageTitle>Groups</PageTitle>
+
+<h1>Groups</h1>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <h5 class="card-title">Create a group</h5>
+        <div class="mb-2">
+            <input class="form-control" maxlength="100" placeholder="Group name"
+                   @bind="newName" @bind:event="oninput" />
+        </div>
+        <div class="mb-2">
+            <textarea class="form-control" maxlength="1000" rows="3"
+                      placeholder="Description" @bind="newDescription"
+                      @bind:event="oninput"></textarea>
+        </div>
+        <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="publicGroup" @bind="newIsPublic" />
+            <label class="form-check-label" for="publicGroup">Public group</label>
+        </div>
+        <button class="btn btn-primary" @onclick="CreateAsync"
+                disabled="@(creating || string.IsNullOrWhiteSpace(newName))">
+            Create group
+        </button>
+    </div>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger">@error</p>
+}
+
+@if (groups is null)
+{
+    <p>Loading...</p>
+}
+else if (groups.Count == 0)
+{
+    <p>No groups yet.</p>
+}
+else
+{
+    <div class="row">
+        @foreach (var group in groups)
+        {
+            <div class="col-md-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between">
+                            <h5 class="card-title">
+                                <a href="@($"/groups/{group.Id}")">@group.Name</a>
+                            </h5>
+                            <span class="badge @(group.IsPublic ? "bg-success" : "bg-secondary")">
+                                @(group.IsPublic ? "Public" : "Private")
+                            </span>
+                        </div>
+                        <p class="card-text">@group.Description</p>
+                        <p class="text-muted mb-2">
+                            Owner: @group.OwnerName · Members: @group.MemberCount
+                        </p>
+                        @if (group.IsMember)
+                        {
+                            <span class="text-success">You are a member</span>
+                        }
+                        else if (group.IsPublic)
+                        {
+                            <button class="btn btn-outline-primary btn-sm"
+                                    @onclick="() => JoinAsync(group.Id)"
+                                    disabled="@joining.Contains(group.Id)">
+                                Join group
+                            </button>
+                        }
+                        else
+                        {
+                            <span class="text-muted">Invitation required</span>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<GroupDto>? groups;
+    private string newName = "";
+    private string newDescription = "";
+    private bool newIsPublic = true;
+    private bool creating;
+    private string? error;
+    private readonly HashSet<Guid> joining = [];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            groups = await Api.GetGroupsAsync();
+        }
+        catch (HttpRequestException)
+        {
+            groups = [];
+            error = "Cannot reach the API. Is it running?";
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        creating = true;
+        error = null;
+        try
+        {
+            var result = await Api.CreateGroupAsync(newName, newDescription, newIsPublic);
+            if (result.Error is null)
+            {
+                newName = "";
+                newDescription = "";
+                await LoadAsync();
+            }
+            else
+            {
+                error = result.Error;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            creating = false;
+        }
+    }
+
+    private async Task JoinAsync(Guid groupId)
+    {
+        joining.Add(groupId);
+        error = null;
+        try
+        {
+            var result = await Api.JoinGroupAsync(groupId);
+            if (result.Error is null)
+                await LoadAsync();
+            else
+                error = result.Error;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            joining.Remove(groupId);
+        }
+    }
+}

@@ -1,5 +1,6 @@
 ﻿// DependencyInjection.cs
 using CompanyConnect.Application.Posts;
+using CompanyConnect.Application.Groups;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
         services.AddScoped<IReactionRepository, ReactionRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<ICurrentUser, DevCurrentUser>();
         return services;
     }

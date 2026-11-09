@@ -3,7 +3,8 @@
 namespace CompanyConnect.Application.Posts;
 
 public record CreatePostCommand(string Content);
-public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
+public record CreateGroupPostCommand(Guid GroupId, string Content);
+public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt, Guid? GroupId = null);
 
 public interface ICurrentUser
 {
@@ -15,6 +16,9 @@ public interface IPostRepository
 {
     Task AddAsync(Post post, CancellationToken ct = default);
     Task<IReadOnlyList<PostDto>> GetFeedAsync(int page, int pageSize, CancellationToken ct = default);
+    Task<IReadOnlyList<PostDto>> GetGroupFeedAsync(Guid groupId, CancellationToken ct = default);
+    Task<bool> IsGroupMemberAsync(Guid groupId, Guid userId, CancellationToken ct = default);
+    Task<bool> CanAccessGroupAsync(Guid groupId, Guid userId, CancellationToken ct = default);
 }
 
 public class CreatePostHandler(IPostRepository posts, ICurrentUser currentUser)

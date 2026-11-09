@@ -8,6 +8,8 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddHttpClient<CompanyConnect.Web.PostsApiClient>(c =>
     c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));
+builder.Services.AddHttpClient<CompanyConnect.Web.GroupsApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));
 
 var app = builder.Build();
 

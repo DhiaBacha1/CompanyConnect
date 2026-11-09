@@ -10,6 +10,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
+    public DbSet<Group> Groups => Set<Group>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -30,7 +32,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.Property(x => x.Content).HasMaxLength(2000).IsRequired();
             e.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId)
+                .OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => new { x.GroupId, x.CreatedAt });
         });
 
         b.Entity<Comment>(e =>
@@ -51,6 +56,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
                 .OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => new { x.PostId, x.UserId, x.Type }).IsUnique();
+        });
+
+        b.Entity<Group>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(1000).IsRequired();
+            e.HasOne(x => x.Owner).WithMany().HasForeignKey(x => x.OwnerId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        b.Entity<GroupMember>(e =>
+        {
+            e.HasKey(x => new { x.GroupId, x.UserId });
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
     }
 }
