@@ -9,7 +9,15 @@ public interface INotificationRepository
 {
     Task AddAsync(Notification notification, CancellationToken ct = default);
     Task<IReadOnlyList<NotificationDto>> GetForUserAsync(Guid userId, CancellationToken ct = default);
+    Task<int> CountUnreadAsync(Guid userId, CancellationToken ct = default);
     Task<bool> MarkAsReadAsync(Guid notificationId, Guid userId, CancellationToken ct = default);
+}
+
+public class CountUnreadNotificationsHandler(
+    INotificationRepository notifications, ICurrentUser currentUser)
+{
+    public Task<int> HandleAsync(CancellationToken ct = default)
+        => notifications.CountUnreadAsync(currentUser.UserId, ct);
 }
 
 public interface INotificationPublisher

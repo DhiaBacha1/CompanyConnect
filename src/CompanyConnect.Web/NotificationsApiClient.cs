@@ -17,14 +17,24 @@ public class NotificationsApiClient(HttpClient http, AuthTokenStore tokenStore, 
         .Build();
 
     public event Action<NotificationDto>? NotificationReceived;
+    public event Action? UnreadCountChanged;
 
     public async Task<List<NotificationDto>> GetAsync()
         => await http.GetFromJsonOrDefaultAsync<List<NotificationDto>>("api/notifications") ?? [];
 
+    public async Task<int> GetUnreadCountAsync()
+        => await http.GetFromJsonOrDefaultAsync<int>("api/notifications/unread-count");
+
     public async Task<string?> MarkReadAsync(Guid notificationId)
     {
         var response = await http.PostAsync($"api/notifications/{notificationId}/read", null);
-        if (response.IsSuccessStatusCode) return null;
+        if (response.IsSuccessStatusCode)
+        {
+            UnreadCountChanged?.Invoke();
+            return null;
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
         var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
         return body?.Error ?? "Could not mark the notification as read.";
     }
@@ -32,7 +42,11 @@ public class NotificationsApiClient(HttpClient http, AuthTokenStore tokenStore, 
     public async Task StartAsync()
     {
         connection.On<NotificationDto>("NotificationReceived",
-            notification => NotificationReceived?.Invoke(notification));
+            notification =>
+            {
+                NotificationReceived?.Invoke(notification);
+                UnreadCountChanged?.Invoke();
+            });
         if (connection.State == HubConnectionState.Disconnected && tokenStore.IsAuthenticated)
             await connection.StartAsync();
     }

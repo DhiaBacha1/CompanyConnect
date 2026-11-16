@@ -81,6 +81,9 @@ public class GroupsTests
             return Task.CompletedTask;
         }
 
+        public Task<bool> ExistsByNameAsync(string name, CancellationToken ct = default)
+            => Task.FromResult(Groups.Any(g => g.Name == name));
+
         public Task<IReadOnlyList<GroupDto>> GetAllAsync(Guid userId, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<GroupDto>>([]);
 

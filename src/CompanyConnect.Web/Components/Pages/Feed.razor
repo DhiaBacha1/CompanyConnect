@@ -1,12 +1,13 @@
 ﻿@page "/feed"
 @using CompanyConnect.Web
 @inject PostsApiClient Api
+@inject AuthTokenStore AuthTokenStore
 
 <PageTitle>Feed</PageTitle>
 
 <div class="page-heading">
     <h1>News feed</h1>
-    <p>Stay connected with your company community.</p>
+    <p>Good to see you, @(AuthTokenStore.DisplayName ?? "there"). Stay connected with your company community.</p>
 </div>
 
 <div class="social-card composer">
@@ -50,9 +51,10 @@ else
         <div class="social-card post-card">
             <div class="social-card-body">
                 <div class="post-header">
-                    <div class="avatar avatar-sm">@post.AuthorName[..1].ToUpperInvariant()</div>
+                    <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
                     <div class="author-meta">
-                        <span class="author-name">@post.AuthorName</span>
+                        <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
+                
                         <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · CompanyConnect</span>
                     </div>
                 </div>
@@ -70,8 +72,7 @@ else
                     @foreach (var comment in postComments)
                     {
                         <div class="comment-row">
-                            <div class="avatar avatar-sm">@comment.AuthorName[..1].ToUpperInvariant()</div>
-                            <div class="comment-bubble">
+                            <a class="author-link" href="/profile/@comment.AuthorId"><Avatar UserId="@comment.AuthorId" Name="@comment.AuthorName" Class="avatar-sm" /></a>                            <div class="comment-bubble">
                                 <strong>@comment.AuthorName</strong>
                                 <div>@comment.Content</div>
                                 <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g")</small>
@@ -103,7 +104,14 @@ else
     private readonly HashSet<Guid> commenting = [];
     private readonly HashSet<Guid> liking = [];
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AuthTokenStore.IsAuthenticated)
+        {
+            await LoadAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private async Task LoadAsync()
     {
@@ -115,6 +123,10 @@ else
                 comments[post.Id] = await Api.GetCommentsAsync(post.Id);
                 commentDrafts[post.Id] = "";
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -153,6 +165,10 @@ else
                 comments[postId] = await Api.GetCommentsAsync(postId);
             }
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
         catch (HttpRequestException)
         {
             error = "Cannot reach the API. Is it running?";
@@ -173,6 +189,10 @@ else
             if (result is not null) reactions[postId] = result;
             else error = "Could not update the reaction.";
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
         catch (HttpRequestException)
         {
             error = "Cannot reach the API. Is it running?";
@@ -185,6 +205,12 @@ else
 
     private async Task PublishAsync()
     {
+        if (!AuthTokenStore.IsAuthenticated)
+        {
+            error = "Your session has expired. Please sign in again.";
+            return;
+        }
+
         publishing = true;
         error = null;
         try
@@ -195,6 +221,10 @@ else
                 newContent = "";
                 await LoadAsync();
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {

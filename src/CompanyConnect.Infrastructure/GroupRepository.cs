@@ -13,6 +13,9 @@ public class GroupRepository(AppDbContext db) : IGroupRepository
         await db.SaveChangesAsync(ct);
     }
 
+    public Task<bool> ExistsByNameAsync(string name, CancellationToken ct = default)
+        => db.Groups.AnyAsync(g => g.Name == name, ct);
+
     public async Task<IReadOnlyList<GroupDto>> GetAllAsync(Guid userId, CancellationToken ct = default)
         => await db.Groups.AsNoTracking()
             .OrderBy(g => g.Name)

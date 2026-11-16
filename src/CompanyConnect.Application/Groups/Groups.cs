@@ -10,6 +10,7 @@ public record GroupDto(Guid Id, string Name, string Description, bool IsPublic,
 public interface IGroupRepository
 {
     Task AddAsync(Group group, GroupMember ownerMembership, CancellationToken ct = default);
+    Task<bool> ExistsByNameAsync(string name, CancellationToken ct = default);
     Task<IReadOnlyList<GroupDto>> GetAllAsync(Guid userId, CancellationToken ct = default);
     Task<GroupDto?> GetByIdAsync(Guid groupId, Guid userId, CancellationToken ct = default);
     Task<bool> IsMemberAsync(Guid groupId, Guid userId, CancellationToken ct = default);
@@ -32,6 +33,8 @@ public class CreateGroupHandler(IGroupRepository groups, ICurrentUser currentUse
             throw new ArgumentException($"Group name cannot exceed {MaxNameLength} characters.");
         if (description.Length > MaxDescriptionLength)
             throw new ArgumentException($"Group description cannot exceed {MaxDescriptionLength} characters.");
+        if (await groups.ExistsByNameAsync(name, ct))
+            throw new InvalidOperationException("A group with this name already exists.");
 
         var group = new Group
         {

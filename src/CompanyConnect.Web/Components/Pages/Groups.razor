@@ -1,13 +1,14 @@
 @page "/groups"
 @using CompanyConnect.Web
 @inject GroupsApiClient Api
+@inject AuthTokenStore AuthTokenStore
 
 <PageTitle>Groups</PageTitle>
 
 <div class="page-heading d-flex justify-content-between align-items-end gap-3">
     <div>
         <h1>Groups</h1>
-        <p>Find communities that match your interests.</p>
+        <p>Find communities that match your interests, @(AuthTokenStore.DisplayName ?? "there").</p>
     </div>
 </div>
 
@@ -100,13 +101,24 @@ else
     private string? error;
     private readonly HashSet<Guid> joining = [];
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && AuthTokenStore.IsAuthenticated)
+        {
+            await LoadAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private async Task LoadAsync()
     {
         try
         {
             groups = await Api.GetGroupsAsync();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -117,6 +129,12 @@ else
 
     private async Task CreateAsync()
     {
+        if (!AuthTokenStore.IsAuthenticated)
+        {
+            error = "Your session has expired. Please sign in again.";
+            return;
+        }
+
         creating = true;
         error = null;
         try
@@ -132,6 +150,10 @@ else
             {
                 error = result.Error;
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -154,6 +176,10 @@ else
                 await LoadAsync();
             else
                 error = result.Error;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {

@@ -26,6 +26,9 @@ public class NotificationRepository(AppDbContext db) : INotificationRepository
             .Select(n => new NotificationDto(n.Id, n.Type, n.Message, n.Link, n.IsRead, n.CreatedAt))
             .ToListAsync(ct);
 
+    public Task<int> CountUnreadAsync(Guid userId, CancellationToken ct = default)
+        => db.Notifications.CountAsync(n => n.UserId == userId && !n.IsRead, ct);
+
     public async Task<bool> MarkAsReadAsync(Guid notificationId, Guid userId, CancellationToken ct = default)
     {
         var notification = await db.Notifications.FirstOrDefaultAsync(

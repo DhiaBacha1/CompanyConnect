@@ -21,6 +21,8 @@ internal static class HttpJsonExtensions
         CancellationToken cancellationToken = default)
     {
         using var response = await http.GetAsync(requestUri, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            throw new HttpRequestException("Authentication required.", null, response.StatusCode);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonOrDefaultAsync<T>(cancellationToken);
     }

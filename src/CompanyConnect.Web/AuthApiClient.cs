@@ -9,15 +9,21 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
 {
     private const string StorageKey = "companyconnect.auth";
     private bool restored;
+    private bool persistentClearPending;
 
     public string? Token { get; private set; }
     public string? DisplayName { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(Token);
+    public bool IsReady { get; private set; }
+    public bool PersistentClearPending => persistentClearPending;
 
     public async Task SetAsync(AuthResponse response)
     {
         Token = response.Token;
         DisplayName = response.DisplayName;
+        persistentClearPending = false;
+        restored = true;
+        IsReady = true;
         await storage.SetAsync(StorageKey, response);
     }
 
@@ -33,11 +39,18 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
                 Token = result.Value.Token;
                 DisplayName = result.Value.DisplayName;
             }
+            else if (result.Success && result.Value is not null)
+            {
+                persistentClearPending = true;
+            }
 
             restored = true;
+            IsReady = true;
         }
         catch (InvalidOperationException)
         {
+            restored = true;
+            IsReady = true;
         }
     }
 
@@ -45,19 +58,51 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = null;
         DisplayName = null;
-        await storage.DeleteAsync(StorageKey);
+        persistentClearPending = true;
+        await ClearPersistentAsync();
+    }
+
+    public void InvalidateInMemory()
+    {
+        Token = null;
+        DisplayName = null;
+        persistentClearPending = true;
+        IsReady = true;
+    }
+
+    public async Task ClearPersistentAsync()
+    {
+        if (!persistentClearPending) return;
+
+        try
+        {
+            await storage.DeleteAsync(StorageKey);
+            persistentClearPending = false;
+        }
+        catch (InvalidOperationException)
+        {
+        }
     }
 }
 
-public class BearerTokenHandler(AuthTokenStore tokenStore) : DelegatingHandler
+public class BearerTokenHandler(CircuitServicesAccessor circuit) : DelegatingHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(
         HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        await tokenStore.RestoreAsync();
-        if (!string.IsNullOrWhiteSpace(tokenStore.Token))
-            request.Headers.Authorization = new("Bearer", tokenStore.Token);
-        return await base.SendAsync(request, cancellationToken);
+        // IHttpClientFactory builds handlers in their own DI scope, so injecting AuthTokenStore here
+        // would give an EMPTY store. Resolve the store that belongs to the current Blazor circuit.
+        var tokenStore = circuit.Services?.GetService<AuthTokenStore>();
+        if (tokenStore is not null)
+        {
+            await tokenStore.RestoreAsync();
+            if (!string.IsNullOrWhiteSpace(tokenStore.Token))
+                request.Headers.Authorization = new("Bearer", tokenStore.Token);
+        }
+        var response = await base.SendAsync(request, cancellationToken);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            tokenStore?.InvalidateInMemory();
+        return response;
     }
 }
 

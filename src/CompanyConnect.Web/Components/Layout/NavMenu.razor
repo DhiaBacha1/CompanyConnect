@@ -1,9 +1,21 @@
-﻿<nav class="nav-panel">
+﻿@using Microsoft.AspNetCore.Components
+
+@code {
+    [Parameter] public int UnreadNotifications { get; set; }
+}
+
+<nav class="nav-panel">
     <span class="nav-section-label">Explore</span>
     <NavLink class="nav-link" href="feed"><span class="nav-icon">▣</span>Feed</NavLink>
     <NavLink class="nav-link" href="groups"><span class="nav-icon">◎</span>Groups</NavLink>
     <NavLink class="nav-link" href="invitations"><span class="nav-icon">✉</span>Invitations</NavLink>
-    <NavLink class="nav-link" href="notifications"><span class="nav-icon">♢</span>Notifications</NavLink>
+    <NavLink class="nav-link" href="notifications">
+        <span class="nav-icon">♢</span>Notifications
+        @if (UnreadNotifications > 0)
+        {
+            <span class="badge bg-danger ms-auto">@UnreadNotifications</span>
+        }
+    </NavLink>
     <NavLink class="nav-link" href="profile"><span class="nav-icon">◉</span>My profile</NavLink>
     <span class="nav-section-label">Account</span>
     <NavLink class="nav-link" href="login"><span class="nav-icon">↪</span>Login</NavLink>

@@ -2,12 +2,16 @@
 @implements IAsyncDisposable
 @using CompanyConnect.Web
 @inject NotificationsApiClient Api
+@inject AuthTokenStore AuthTokenStore
 
 <PageTitle>Notifications</PageTitle>
 
 <div class="page-heading">
     <h1>Notifications</h1>
-    <p>Stay up to date with activity around your account.</p>
+    <p>
+        Here’s what you have going on today, @(AuthTokenStore.DisplayName ?? "there").
+        Stay up to date with activity around your account.
+    </p>
 </div>
 
 @if (error is not null)
@@ -50,8 +54,10 @@ else
     private List<NotificationDto>? notifications;
     private string? error;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender || !AuthTokenStore.IsAuthenticated) return;
+
         try
         {
             notifications = await Api.GetAsync();
@@ -89,6 +95,5 @@ else
     public async ValueTask DisposeAsync()
     {
         Api.NotificationReceived -= OnNotificationReceived;
-        await Api.DisposeAsync();
     }
 }

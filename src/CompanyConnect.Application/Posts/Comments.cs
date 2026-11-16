@@ -1,4 +1,5 @@
 using CompanyConnect.Domain.Entities;
+using CompanyConnect.Application.Notifications;
 
 namespace CompanyConnect.Application.Posts;
 
@@ -8,11 +9,15 @@ public record CommentDto(Guid Id, Guid PostId, Guid AuthorId, string AuthorName,
 public interface ICommentRepository
 {
     Task<bool> PostExistsAsync(Guid postId, CancellationToken ct = default);
+    Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default);
     Task AddAsync(Comment comment, CancellationToken ct = default);
     Task<IReadOnlyList<CommentDto>> GetByPostAsync(Guid postId, CancellationToken ct = default);
 }
 
-public class CreateCommentHandler(ICommentRepository comments, ICurrentUser currentUser)
+public class CreateCommentHandler(
+    ICommentRepository comments,
+    ICurrentUser currentUser,
+    INotificationService notifications)
 {
     public const int MaxLength = 2000;
 
@@ -35,6 +40,17 @@ public class CreateCommentHandler(ICommentRepository comments, ICurrentUser curr
             Content = content
         };
         await comments.AddAsync(comment, ct);
+
+        var postAuthorId = await comments.GetPostAuthorIdAsync(comment.PostId, ct);
+        if (postAuthorId is not null && postAuthorId != currentUser.UserId)
+        {
+            await notifications.NotifyAsync(
+                postAuthorId.Value,
+                NotificationType.Comment,
+                $"{currentUser.DisplayName} commented on your post.",
+                $"/feed#post-{comment.PostId}",
+                ct);
+        }
 
         return new CommentDto(comment.Id, comment.PostId, comment.AuthorId,
             currentUser.DisplayName, comment.Content, comment.CreatedAt);

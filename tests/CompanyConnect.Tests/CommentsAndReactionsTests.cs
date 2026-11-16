@@ -1,4 +1,5 @@
 using CompanyConnect.Application.Posts;
+using CompanyConnect.Application.Notifications;
 using CompanyConnect.Domain.Entities;
 
 namespace CompanyConnect.Tests;
@@ -13,7 +14,7 @@ public class CommentsAndReactionsTests
     public async Task CreateComment_TrimsContentAndUsesCurrentUser()
     {
         var repository = new FakeCommentRepository { PostExists = true };
-        var result = await new CreateCommentHandler(repository, User)
+        var result = await new CreateCommentHandler(repository, User, new FakeNotificationService())
             .HandleAsync(new CreateCommentCommand(PostId, "  Hello  "));
 
         Assert.Equal("Hello", result.Content);
@@ -27,7 +28,7 @@ public class CommentsAndReactionsTests
         var repository = new FakeCommentRepository { PostExists = true };
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            new CreateCommentHandler(repository, User)
+            new CreateCommentHandler(repository, User, new FakeNotificationService())
                 .HandleAsync(new CreateCommentCommand(PostId, "  ")));
     }
 
@@ -37,7 +38,7 @@ public class CommentsAndReactionsTests
         var repository = new FakeCommentRepository { PostExists = false };
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-            new CreateCommentHandler(repository, User)
+            new CreateCommentHandler(repository, User, new FakeNotificationService())
                 .HandleAsync(new CreateCommentCommand(PostId, "Hello")));
     }
 
@@ -45,7 +46,7 @@ public class CommentsAndReactionsTests
     public async Task ToggleReaction_TogglesCurrentUsersLike()
     {
         var repository = new FakeReactionRepository();
-        var handler = new ToggleReactionHandler(repository, User);
+        var handler = new ToggleReactionHandler(repository, User, new FakeNotificationService());
 
         var added = await handler.HandleAsync(new ToggleReactionCommand(PostId));
         var removed = await handler.HandleAsync(new ToggleReactionCommand(PostId));
@@ -70,6 +71,9 @@ public class CommentsAndReactionsTests
         public Task<bool> PostExistsAsync(Guid postId, CancellationToken ct = default)
             => Task.FromResult(PostExists);
 
+        public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
+            => Task.FromResult<Guid?>(null);
+
         public Task AddAsync(Comment comment, CancellationToken ct = default)
         {
             Comments.Add(comment);
@@ -84,6 +88,9 @@ public class CommentsAndReactionsTests
     {
         private readonly HashSet<(Guid PostId, Guid UserId, string Type)> reactions = [];
 
+        public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
+            => Task.FromResult<Guid?>(null);
+
         public Task<ReactionSummaryDto> ToggleAsync(
             Guid postId, Guid userId, string type, CancellationToken ct = default)
         {
@@ -94,5 +101,12 @@ public class CommentsAndReactionsTests
             return Task.FromResult(new ReactionSummaryDto(
                 postId, type, reactions.Count, added));
         }
+    }
+
+    private sealed class FakeNotificationService : INotificationService
+    {
+        public Task NotifyAsync(Guid userId, NotificationType type, string message,
+            string? link = null, CancellationToken ct = default)
+            => Task.CompletedTask;
     }
 }

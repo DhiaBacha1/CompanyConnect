@@ -17,6 +17,8 @@ public class GroupsApiClient(HttpClient http)
     public async Task<string?> InviteAsync(Guid groupId, string email)
     {
         var response = await http.PostAsJsonAsync($"api/groups/{groupId}/invitations", new { email });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
         if (response.IsSuccessStatusCode) return null;
         var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
         return body?.Error ?? "Could not send the invitation.";
@@ -26,6 +28,8 @@ public class GroupsApiClient(HttpClient http)
     {
         var action = accept ? "accept" : "reject";
         var response = await http.PostAsync($"api/invitations/{invitationId}/{action}", null);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
         if (response.IsSuccessStatusCode) return null;
         var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
         return body?.Error ?? "Could not respond to the invitation.";
@@ -48,6 +52,8 @@ public class GroupsApiClient(HttpClient http)
     {
         var response = await http.PostAsJsonAsync(
             $"api/groups/{groupId}/posts", new { content });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
         if (response.IsSuccessStatusCode) return null;
 
         var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
@@ -59,6 +65,8 @@ public class GroupsApiClient(HttpClient http)
     {
         var response = await http.PostAsJsonAsync(
             "api/groups", new { name, description, isPublic });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return (null, "Your session has expired. Please sign in again.");
         if (response.IsSuccessStatusCode)
             return (await response.Content.ReadFromJsonOrDefaultAsync<GroupDto>(), null);
 
@@ -69,6 +77,8 @@ public class GroupsApiClient(HttpClient http)
     public async Task<(GroupDto? Group, string? Error)> JoinGroupAsync(Guid groupId)
     {
         var response = await http.PostAsync($"api/groups/{groupId}/join", null);
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return (null, "Your session has expired. Please sign in again.");
         if (response.IsSuccessStatusCode)
             return (await response.Content.ReadFromJsonOrDefaultAsync<GroupDto>(), null);
 

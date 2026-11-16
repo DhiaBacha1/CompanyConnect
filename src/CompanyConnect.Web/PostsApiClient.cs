@@ -17,6 +17,8 @@ public class PostsApiClient(HttpClient http)
     public async Task<string?> CreatePostAsync(string content)
     {
         var response = await http.PostAsJsonAsync("api/posts", new { content });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
         if (response.IsSuccessStatusCode) return null;
 
         var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
@@ -29,6 +31,8 @@ public class PostsApiClient(HttpClient http)
     public async Task<string?> CreateCommentAsync(Guid postId, string content)
     {
         var response = await http.PostAsJsonAsync($"api/posts/{postId}/comments", new { content });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
         if (response.IsSuccessStatusCode) return null;
 
         var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
@@ -38,6 +42,8 @@ public class PostsApiClient(HttpClient http)
     public async Task<ReactionSummaryDto?> ToggleLikeAsync(Guid postId)
     {
         var response = await http.PostAsJsonAsync($"api/posts/{postId}/reactions", new { type = "Like" });
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            throw new HttpRequestException("Authentication required.", null, response.StatusCode);
         if (!response.IsSuccessStatusCode) return null;
         return await response.Content.ReadFromJsonOrDefaultAsync<ReactionSummaryDto>();
     }

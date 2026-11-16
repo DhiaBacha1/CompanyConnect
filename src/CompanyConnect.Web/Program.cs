@@ -1,5 +1,6 @@
 using CompanyConnect.Web.Components;
 using CompanyConnect.Web;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,6 +11,8 @@ builder.Services.AddRazorComponents()
 builder.Services.AddScoped<ProtectedSessionStorage>();
 
 builder.Services.AddScoped<AuthTokenStore>();
+builder.Services.AddScoped<CircuitServicesAccessor>();
+builder.Services.AddScoped<CircuitHandler, ServicesAccessorCircuitHandler>();
 builder.Services.AddTransient<BearerTokenHandler>();
 builder.Services.AddHttpClient<CompanyConnect.Web.AuthApiClient>(c =>
     c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!));

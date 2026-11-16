@@ -2,6 +2,7 @@
 @using CompanyConnect.Web
 @inject GroupsApiClient Api
 @inject PostsApiClient PostsApi
+@inject AuthTokenStore AuthTokenStore
 
 <PageTitle>Group details</PageTitle>
 
@@ -106,9 +107,9 @@ else
             <div class="social-card post-card">
                 <div class="social-card-body">
                     <div class="post-header">
-                        <div class="avatar avatar-sm">@post.AuthorName[..1].ToUpperInvariant()</div>
-                        <div class="author-meta">
-                            <span class="author-name">@post.AuthorName</span>
+                        <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
+<div class="author-meta">
+    <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
                             <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")</span>
                         </div>
                     </div>
@@ -170,8 +171,10 @@ else
     private readonly HashSet<Guid> commenting = [];
     private readonly HashSet<Guid> liking = [];
 
-    protected override async Task OnParametersSetAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender || !AuthTokenStore.IsAuthenticated) return;
+
         loading = true;
         error = null;
         group = null;
@@ -183,6 +186,10 @@ else
             await LoadPostsAsync();
         }
 
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
         catch (HttpRequestException)
         {
             error = "The group could not be found or the API is unavailable.";
@@ -202,6 +209,10 @@ else
             error = await Api.InviteAsync(GroupId, inviteEmail);
             if (error is null)
                 inviteEmail = "";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -223,6 +234,10 @@ else
                 comments[post.Id] = await PostsApi.GetCommentsAsync(post.Id);
                 commentDrafts[post.Id] = "";
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -246,6 +261,10 @@ else
                 newContent = "";
                 await LoadPostsAsync();
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -279,6 +298,10 @@ else
                 commentDrafts[postId] = "";
                 comments[postId] = await PostsApi.GetCommentsAsync(postId);
             }
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {

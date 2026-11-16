@@ -41,6 +41,9 @@ public class CommentRepository(AppDbContext db) : ICommentRepository
     public Task<bool> PostExistsAsync(Guid postId, CancellationToken ct = default)
         => db.Posts.AnyAsync(p => p.Id == postId, ct);
 
+    public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
+        => db.Posts.Where(p => p.Id == postId).Select(p => (Guid?)p.AuthorId).FirstOrDefaultAsync(ct);
+
     public async Task AddAsync(Comment comment, CancellationToken ct = default)
     {
         db.Comments.Add(comment);
@@ -57,6 +60,9 @@ public class CommentRepository(AppDbContext db) : ICommentRepository
 
 public class ReactionRepository(AppDbContext db) : IReactionRepository
 {
+    public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
+        => db.Posts.Where(p => p.Id == postId).Select(p => (Guid?)p.AuthorId).FirstOrDefaultAsync(ct);
+
     public async Task<ReactionSummaryDto> ToggleAsync(Guid postId, Guid userId, string type, CancellationToken ct = default)
     {
         if (!await db.Posts.AnyAsync(p => p.Id == postId, ct))

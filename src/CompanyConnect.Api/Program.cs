@@ -21,8 +21,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         {
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
-            ValidateIssuer = false,
-            ValidateAudience = false,
+             ValidateIssuer = true,
+             ValidIssuer = builder.Configuration["Jwt:Issuer"],
+             ValidateAudience = true,
+             ValidAudience = builder.Configuration["Jwt:Audience"],
             ValidateLifetime = true
         };
     });
@@ -47,6 +49,7 @@ builder.Services.AddScoped<GetMyInvitationsHandler>();
 builder.Services.AddScoped<RespondToGroupInvitationHandler>();
 builder.Services.AddScoped<GetGroupMembersHandler>();
 builder.Services.AddScoped<GetNotificationsHandler>();
+builder.Services.AddScoped<CountUnreadNotificationsHandler>();
 builder.Services.AddScoped<MarkNotificationReadHandler>();
 
 var app = builder.Build();

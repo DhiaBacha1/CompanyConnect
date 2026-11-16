@@ -1,11 +1,55 @@
 ﻿@inherits LayoutComponentBase
+@implements IAsyncDisposable
 @inject AuthTokenStore AuthTokenStore
+@inject NotificationsApiClient NotificationsApi
+@inject NavigationManager Navigation
 
 @code {
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender)
+        {
             await AuthTokenStore.RestoreAsync();
+            await AuthTokenStore.ClearPersistentAsync();
+            await InvokeAsync(StateHasChanged);
+            if (!AuthTokenStore.IsAuthenticated && !IsPublicPage())
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+            NotificationsApi.UnreadCountChanged += OnUnreadCountChanged;
+            await RefreshUnreadCountAsync();
+        }
+    }
+
+    private bool IsPublicPage()
+    {
+        var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+        return path.Equals("/login", StringComparison.OrdinalIgnoreCase)
+            || path.Equals("/register", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private int unreadCount;
+
+    private async void OnUnreadCountChanged()
+    {
+        await RefreshUnreadCountAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshUnreadCountAsync()
+    {
+        if (AuthTokenStore.IsAuthenticated)
+        {
+            try { unreadCount = await NotificationsApi.GetUnreadCountAsync(); }
+            catch (HttpRequestException) { unreadCount = 0; }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        NotificationsApi.UnreadCountChanged -= OnUnreadCountChanged;
+        await NotificationsApi.DisposeAsync();
     }
 }
 
@@ -17,6 +61,10 @@
                 <span>CompanyConnect</span>
             </a>
             <div class="d-flex align-items-center gap-2">
+                @if (AuthTokenStore.IsAuthenticated)
+                {
+                    <span class="text-muted small">Hello, @(AuthTokenStore.DisplayName ?? "there")</span>
+                }
                 <a class="btn btn-soft btn-sm" href="/notifications">Notifications</a>
                 <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
             </div>
@@ -25,12 +73,23 @@
 
     <div class="app-body">
         <aside class="app-sidebar">
-        <NavMenu />
+        <NavMenu UnreadNotifications="@unreadCount" />
         </aside>
 
         <main class="app-main">
             <article class="content">
-            @Body
+            @if (!AuthTokenStore.IsReady)
+            {
+                <div class="social-card empty-state">Loading your session...</div>
+            }
+            else if (!AuthTokenStore.IsAuthenticated && !IsPublicPage())
+            {
+                <div class="social-card empty-state">Redirecting to sign in...</div>
+            }
+            else
+            {
+                @Body
+            }
             </article>
         </main>
     </div>

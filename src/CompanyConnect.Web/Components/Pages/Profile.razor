@@ -1,88 +1,264 @@
 @page "/profile"
+@page "/profile/{Id}"
 @using CompanyConnect.Web
 @inject ProfileApiClient Api
 
-<PageTitle>My profile</PageTitle>
+<PageTitle>@(profile?.DisplayName ?? "Profile")</PageTitle>
 
 <div class="page-heading">
-    <h1>My profile</h1>
-    <p>Manage your identity across CompanyConnect.</p>
+    <h1>@(profile is { IsCurrentUser: false } ? "Profile" : "My profile")</h1>
+    <p>@(profile is { IsCurrentUser: false } ? "Get to know your colleague." : "Manage your identity across CompanyConnect.")</p>
 </div>
 
 @if (loading)
 {
-    <div class="social-card empty-state">Loading your profile...</div>
+    <div class="social-card empty-state">Loading profile...</div>
 }
-else if (error is not null)
+else if (loadError is not null)
 {
-    <div class="social-card empty-state text-danger">@error</div>
+    <div class="social-card empty-state text-danger">@loadError</div>
 }
 else if (profile is not null)
 {
     <div class="social-card profile-card">
         <div class="group-cover"></div>
         <div class="social-card-body">
-            <div class="d-flex align-items-end gap-3 profile-summary">
-                <div class="avatar profile-avatar">@profile.DisplayName[..1].ToUpperInvariant()</div>
-                <div>
+            <div class="d-flex align-items-end gap-3 profile-summary flex-wrap">
+                <Avatar UserId="@profile.Id" Name="@profile.DisplayName" Version="@profile.AvatarVersion" Class="profile-avatar" />
+                <div class="flex-grow-1">
                     <h2 class="h3 mb-1">@profile.DisplayName</h2>
-                    <p class="text-muted mb-0">Member since @profile.CreatedAt.ToLocalTime().ToString("MMMM yyyy")</p>
+                    <p class="text-muted mb-0">@Headline()</p>
+                </div>
+                @if (profile.IsCurrentUser)
+                {
+                    <div class="d-flex gap-2">
+                        <label class="btn btn-soft btn-sm mb-0">
+                            @(uploading ? "Uploading..." : "Change photo")
+                            <InputFile @key="inputKey" OnChange="UploadAvatarAsync" class="d-none"
+                                       accept="image/png,image/jpeg,image/webp" disabled="@uploading" />
+                        </label>
+                        @if (profile.AvatarVersion is not null)
+                        {
+                            <button class="btn btn-outline-danger btn-sm" @onclick="RemoveAvatarAsync" disabled="@uploading">
+                                Remove
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (actionError is not null)
+            {
+                <div class="text-danger mt-3">@actionError</div>
+            }
+            @if (profile.IsCurrentUser && message is not null)
+            {
+                <div class="text-success mt-3">@message</div>
+            }
+
+            <div class="row g-3 mt-3">
+                <div class="col-4">
+                    <div class="profile-field text-center">
+                        <strong class="h4 mb-0">@profile.PostsCount</strong>
+                        <span class="text-muted small">Posts</span>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="profile-field text-center">
+                        <strong class="h4 mb-0">@profile.GroupsCount</strong>
+                        <span class="text-muted small">Groups</span>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="profile-field text-center">
+                        <strong class="h4 mb-0">@profile.CreatedAt.ToLocalTime().ToString("MMM yyyy")</strong>
+                        <span class="text-muted small">Member since</span>
+                    </div>
                 </div>
             </div>
 
-            <div class="row g-3 mt-4">
-                <div class="col-md-6">
-                    <div class="profile-field">
-                        <span class="text-muted small">Display name</span>
-                        <strong>@profile.DisplayName</strong>
+            @if (profile.IsCurrentUser)
+            {
+                <div class="border-top mt-4 pt-4">
+                    <h3 class="h5">Edit profile</h3>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Display name</label>
+                            <input class="form-control" maxlength="100" @bind="displayName" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-muted">Email address</label>
+                            <input class="form-control" value="@profile.Email" disabled />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small text-muted">Job title</label>
+                            <input class="form-control" maxlength="100" placeholder="e.g. Software engineer"
+                                   @bind="jobTitle" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small text-muted">Department</label>
+                            <input class="form-control" maxlength="100" placeholder="e.g. IT"
+                                   @bind="department" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small text-muted">Location</label>
+                            <input class="form-control" maxlength="100" placeholder="e.g. Tunis"
+                                   @bind="location" @bind:event="oninput" />
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small text-muted">Bio</label>
+                            <textarea class="form-control" rows="3" maxlength="500"
+                                      placeholder="Tell your colleagues a bit about yourself"
+                                      @bind="bio" @bind:event="oninput"></textarea>
+                            <div class="text-muted small text-end">@bio.Length / 500</div>
+                        </div>
                     </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="profile-field">
-                        <span class="text-muted small">Email address</span>
-                        <strong>@profile.Email</strong>
-                    </div>
-                </div>
-
-            <div class="border-top mt-4 pt-4">
-                <h3 class="h5">Edit profile</h3>
-                <div class="input-group">
-                    <input class="form-control" maxlength="100" @bind="displayName" @bind:event="oninput" />
-                    <button class="btn btn-primary" @onclick="UpdateAsync" disabled="@saving">
+                    <button class="btn btn-primary mt-3" @onclick="SaveAsync"
+                            disabled="@(saving || string.IsNullOrWhiteSpace(displayName))">
                         @(saving ? "Saving..." : "Save changes")
                     </button>
                 </div>
-                @if (message is not null)
-                {
-                    <div class="text-success mt-2">@message</div>
-                }
-            </div>
-            </div>
+
+                <div class="border-top mt-4 pt-4">
+                    <h3 class="h5">Change password</h3>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <input class="form-control" type="password" placeholder="Current password"
+                                   autocomplete="current-password" @bind="currentPassword" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-4">
+                            <input class="form-control" type="password" placeholder="New password"
+                                   autocomplete="new-password" @bind="newPassword" @bind:event="oninput" />
+                        </div>
+                        <div class="col-md-4">
+                            <input class="form-control" type="password" placeholder="Confirm new password"
+                                   autocomplete="new-password" @bind="confirmPassword" @bind:event="oninput" />
+                        </div>
+                    </div>
+                    <button class="btn btn-outline-primary mt-3" @onclick="ChangePasswordAsync"
+                            disabled="@(changingPassword || string.IsNullOrEmpty(currentPassword) || string.IsNullOrEmpty(newPassword))">
+                        @(changingPassword ? "Updating..." : "Update password")
+                    </button>
+                    @if (passwordError is not null)
+                    {
+                        <div class="text-danger mt-2">@passwordError</div>
+                    }
+                    @if (passwordMessage is not null)
+                    {
+                        <div class="text-success mt-2">@passwordMessage</div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="row g-3 mt-1">
+                    @if (!string.IsNullOrWhiteSpace(profile.Email))
+                    {
+                        <div class="col-md-6">
+                            <div class="profile-field">
+                                <span class="text-muted small">Email address</span>
+                                <strong>@profile.Email</strong>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(profile.Location))
+                    {
+                        <div class="col-md-6">
+                            <div class="profile-field">
+                                <span class="text-muted small">Location</span>
+                                <strong>@profile.Location</strong>
+                            </div>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(profile.Bio))
+                    {
+                        <div class="col-12">
+                            <div class="profile-field">
+                                <span class="text-muted small">About</span>
+                                <span style="white-space: pre-line">@profile.Bio</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         </div>
     </div>
 }
 
 @code {
+    private const int MaxAvatarBytes = 2 * 1024 * 1024;
+
+    [Parameter] public string? Id { get; set; }
+
     private ProfileDto? profile;
-    private string? error;
+    private string? loadError;
+    private string? actionError;
+    private string? message;
     private bool loading = true;
     private bool saving;
-    private string displayName = "";
-    private string? message;
+    private bool uploading;
+    private int inputKey;
+    private string loadedFor = "\0";
 
-    protected override async Task OnInitializedAsync()
+    private string displayName = "";
+    private string jobTitle = "";
+    private string department = "";
+    private string location = "";
+    private string bio = "";
+
+    private string currentPassword = "";
+    private string newPassword = "";
+    private string confirmPassword = "";
+    private bool changingPassword;
+    private string? passwordError;
+    private string? passwordMessage;
+
+    protected override async Task OnParametersSetAsync()
     {
+        // Runs again when navigating /profile -> /profile/{id} (same component, new parameter).
+        var key = Id ?? "";
+        if (key == loadedFor) return;
+        loadedFor = key;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        loadError = null;
+        actionError = null;
+        message = null;
+        profile = null;
         try
         {
-            profile = await Api.GetAsync();
+            Guid? target = null;
+            if (!string.IsNullOrWhiteSpace(Id))
+            {
+                if (!Guid.TryParse(Id, out var parsed))
+                {
+                    loadError = "This profile does not exist.";
+                    return;
+                }
+                target = parsed;
+            }
+
+            profile = await Api.GetAsync(target);
             if (profile is null)
-                error = "Your profile could not be found.";
+                loadError = "This profile could not be found.";
             else
-                displayName = profile.DisplayName;
+                SyncForm(profile);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            loadError = "Your session has expired. Please sign in again.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            loadError = "This profile could not be found.";
         }
         catch (HttpRequestException)
         {
-            error = "Please sign in to view your profile.";
+            loadError = "Cannot reach the API. Is it running?";
         }
         finally
         {
@@ -90,30 +266,157 @@ else if (profile is not null)
         }
     }
 
-    private async Task UpdateAsync()
+    private void SyncForm(ProfileDto p)
+    {
+        displayName = p.DisplayName;
+        jobTitle = p.JobTitle;
+        department = p.Department;
+        location = p.Location;
+        bio = p.Bio;
+    }
+
+    private string Headline()
+    {
+        var parts = new[] { profile!.JobTitle, profile.Department }
+            .Where(s => !string.IsNullOrWhiteSpace(s));
+        var text = string.Join(" · ", parts);
+        return text.Length > 0 ? text : $"Member since {profile.CreatedAt.ToLocalTime():MMMM yyyy}";
+    }
+
+    private async Task SaveAsync()
     {
         saving = true;
-        error = null;
+        actionError = null;
         message = null;
         try
         {
-            var result = await Api.UpdateAsync(displayName);
-            if (result.Error is null && result.Profile is not null)
+            var result = await Api.UpdateAsync(new ProfileUpdate(
+                displayName.Trim(), jobTitle, department, location, bio));
+            if (result.Profile is not null)
             {
                 profile = result.Profile;
-                displayName = result.Profile.DisplayName;
+                SyncForm(profile);
                 message = "Profile updated successfully.";
             }
             else
-                error = result.Error;
+            {
+                actionError = result.Error;
+            }
         }
         catch (HttpRequestException)
         {
-            error = "Cannot reach the API. Is it running?";
+            actionError = "Cannot reach the API. Is it running?";
         }
         finally
         {
             saving = false;
+        }
+    }
+
+    private async Task UploadAvatarAsync(InputFileChangeEventArgs e)
+    {
+        actionError = null;
+        message = null;
+        var file = e.File;
+        if (file.Size > MaxAvatarBytes)
+        {
+            actionError = "The image cannot exceed 2 MB.";
+            inputKey++;
+            return;
+        }
+
+        uploading = true;
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (var stream = file.OpenReadStream(MaxAvatarBytes))
+                await stream.CopyToAsync(buffer);
+
+            var result = await Api.UploadAvatarAsync(buffer.ToArray(), file.Name, file.ContentType);
+            if (result.Profile is not null)
+            {
+                profile = result.Profile;
+                message = "Profile photo updated.";
+            }
+            else
+            {
+                actionError = result.Error;
+            }
+        }
+        catch (IOException)
+        {
+            actionError = "Could not read the selected image.";
+        }
+        catch (HttpRequestException)
+        {
+            actionError = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            uploading = false;
+            inputKey++; // reset the file input so the same file can be chosen again
+        }
+    }
+
+    private async Task RemoveAvatarAsync()
+    {
+        uploading = true;
+        actionError = null;
+        message = null;
+        try
+        {
+            var result = await Api.RemoveAvatarAsync();
+            if (result.Profile is not null)
+            {
+                profile = result.Profile;
+                message = "Profile photo removed.";
+            }
+            else
+            {
+                actionError = result.Error;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            actionError = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            uploading = false;
+        }
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        passwordError = null;
+        passwordMessage = null;
+        if (newPassword != confirmPassword)
+        {
+            passwordError = "The new passwords do not match.";
+            return;
+        }
+
+        changingPassword = true;
+        try
+        {
+            var error = await Api.ChangePasswordAsync(currentPassword, newPassword);
+            if (error is null)
+            {
+                passwordMessage = "Your password has been changed.";
+                currentPassword = newPassword = confirmPassword = "";
+            }
+            else
+            {
+                passwordError = error;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            passwordError = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            changingPassword = false;
         }
     }
 }

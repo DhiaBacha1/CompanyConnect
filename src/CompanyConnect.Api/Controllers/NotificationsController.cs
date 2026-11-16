@@ -9,11 +9,16 @@ namespace CompanyConnect.Api.Controllers;
 [Route("api/notifications")]
 public class NotificationsController(
     GetNotificationsHandler get,
+    CountUnreadNotificationsHandler countUnread,
     MarkNotificationReadHandler markRead) : ControllerBase
 {
     [HttpGet]
     public Task<IReadOnlyList<NotificationDto>> Get(CancellationToken ct = default)
         => get.HandleAsync(ct);
+
+    [HttpGet("unread-count")]
+    public Task<int> GetUnreadCount(CancellationToken ct = default)
+        => countUnread.HandleAsync(ct);
 
     [HttpPost("{notificationId:guid}/read")]
     public async Task<IActionResult> MarkRead(Guid notificationId, CancellationToken ct)

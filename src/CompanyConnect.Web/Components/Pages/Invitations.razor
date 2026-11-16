@@ -53,13 +53,25 @@ else
     private string? error;
     private readonly HashSet<Guid> processing = [];
 
-    protected override async Task OnInitializedAsync() => await LoadAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
 
     private async Task LoadAsync()
     {
         try
         {
             invitations = await Api.GetInvitationsAsync();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            invitations = [];
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {
@@ -77,6 +89,10 @@ else
             error = await Api.RespondToInvitationAsync(invitationId, accept);
             if (error is null)
                 await LoadAsync();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
         }
         catch (HttpRequestException)
         {

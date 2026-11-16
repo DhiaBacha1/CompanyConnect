@@ -8,6 +8,7 @@ namespace CompanyConnect.Infrastructure;
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<User> DomainUsers => Set<User>();
+    public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
     public DbSet<Post> Posts => Set<Post>();
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
@@ -25,6 +26,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.ToTable("Users");
             e.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
             e.Property(x => x.Email).HasMaxLength(256).IsRequired();
+            e.Property(x => x.JobTitle).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Department).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Location).HasMaxLength(100).IsRequired();
+            e.Property(x => x.Bio).HasMaxLength(500).IsRequired();
             e.HasData(new User
             {
                 Id = DevCurrentUser.DevUserId,
@@ -32,6 +37,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 Email = "dev@company.local",
                 CreatedAt = new DateTime(2026, 10, 25, 0, 0, 0, DateTimeKind.Utc)
             });
+        });
+
+        b.Entity<UserAvatar>(e =>
+        {
+            e.HasKey(x => x.UserId);   // one avatar per user
+            e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Data).IsRequired();
+            e.HasOne(x => x.User).WithOne().HasForeignKey<UserAvatar>(x => x.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Post>(e =>

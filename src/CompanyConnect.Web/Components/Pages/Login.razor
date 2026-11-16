@@ -13,7 +13,8 @@
         </div>
         <input class="form-control mb-3" type="email" placeholder="Email" @bind="email" />
         <input class="form-control mb-3" type="password" placeholder="Password" @bind="password" />
-        <button class="btn btn-primary w-100" @onclick="LoginAsync" disabled="@loading">
+        <button class="btn btn-primary w-100" @onclick="LoginAsync"
+                disabled="@(loading || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))">
             @(loading ? "Signing in..." : "Sign in")
         </button>
         @if (error is not null)
@@ -31,6 +32,13 @@
 
     private async Task LoginAsync()
     {
+        email = email.Trim();
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
+            error = "Email and password are required.";
+            return;
+        }
+
         loading = true;
         error = null;
         try

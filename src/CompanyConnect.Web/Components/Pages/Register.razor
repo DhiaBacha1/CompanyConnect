@@ -14,7 +14,8 @@
         <input class="form-control mb-3" placeholder="Display name" @bind="displayName" />
         <input class="form-control mb-3" type="email" placeholder="Email" @bind="email" />
         <input class="form-control mb-3" type="password" placeholder="Password" @bind="password" />
-        <button class="btn btn-primary w-100" @onclick="RegisterAsync" disabled="@loading">
+        <button class="btn btn-primary w-100" @onclick="RegisterAsync"
+                disabled="@(loading || string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))">
             @(loading ? "Creating account..." : "Create account")
         </button>
         @if (error is not null)
@@ -33,6 +34,20 @@
 
     private async Task RegisterAsync()
     {
+        displayName = displayName.Trim();
+        email = email.Trim();
+        if (string.IsNullOrWhiteSpace(displayName) || string.IsNullOrWhiteSpace(email))
+        {
+            error = "Display name and email are required.";
+            return;
+        }
+
+        if (password.Length < 6)
+        {
+            error = "Password must contain at least 6 characters.";
+            return;
+        }
+
         loading = true;
         error = null;
         try
