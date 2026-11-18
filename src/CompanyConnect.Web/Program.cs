@@ -28,6 +28,9 @@ builder.Services.AddHttpClient<CompanyConnect.Web.NotificationsApiClient>(c =>
 builder.Services.AddHttpClient<CompanyConnect.Web.ProfileApiClient>(c =>
     c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
     .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.AdminApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
 
 var app = builder.Build();
 

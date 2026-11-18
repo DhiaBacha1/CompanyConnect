@@ -1,0 +1,24 @@
+﻿@if (Items.Count == 0)
+{
+    <div class="text-muted small">Nothing to show for this period yet.</div>
+}
+else
+{
+    var max = Items.Max(item => item.Value);
+    foreach (var item in Items)
+    {
+        var percent = max == 0 ? 0 : (int)Math.Round(100.0 * item.Value / max);
+        <div class="bar-row">
+            <div class="bar-label"><span>@item.Label</span><strong>@item.Value</strong></div>
+            <div class="bar-track"><div class="bar-fill" style="width:@(percent)%"></div></div>
+            @if (!string.IsNullOrEmpty(item.Sub))
+            {
+                <div class="text-muted small">@item.Sub</div>
+            }
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public IReadOnlyList<BarItem> Items { get; set; } = [];
+}

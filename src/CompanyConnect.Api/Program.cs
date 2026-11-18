@@ -5,6 +5,7 @@ using CompanyConnect.Application.Notifications;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
+using CompanyConnect.Api;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -53,6 +54,7 @@ builder.Services.AddScoped<CountUnreadNotificationsHandler>();
 builder.Services.AddScoped<MarkNotificationReadHandler>();
 
 var app = builder.Build();
+await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

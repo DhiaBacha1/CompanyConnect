@@ -1,0 +1,33 @@
+﻿<div class="social-card stat-card">
+    <div class="stat-title">@Title</div>
+    <div class="stat-value">@Value.ToString("N0")</div>
+    @if (Delta() is { } delta)
+    {
+        <div class="stat-delta @delta.Css">@delta.Text</div>
+    }
+    @if (!string.IsNullOrEmpty(Hint))
+    {
+        <div class="stat-hint">@Hint</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public int Value { get; set; }
+    [Parameter] public int? Previous { get; set; }   // value for the previous period (optional)
+    [Parameter] public string? Hint { get; set; }
+
+    private (string Text, string Css)? Delta()
+    {
+        if (Previous is null) return null;
+        var previous = Previous.Value;
+        if (previous == 0 && Value == 0) return null;
+        if (previous == 0) return ("▲ new activity", "up");
+
+        var percent = (int)Math.Round(100.0 * (Value - previous) / previous);
+        if (percent == 0) return ("● no change vs previous period", "flat");
+        return percent > 0
+            ? ($"▲ {percent}% vs previous period", "up")
+            : ($"▼ {-percent}% vs previous period", "down");
+    }
+}

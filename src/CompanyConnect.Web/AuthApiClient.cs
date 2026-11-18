@@ -3,8 +3,7 @@ using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 
 namespace CompanyConnect.Web;
 
-public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName);
-
+public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName, bool IsAdmin = false);
 public class AuthTokenStore(ProtectedSessionStorage storage)
 {
     private const string StorageKey = "companyconnect.auth";
@@ -13,6 +12,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
 
     public string? Token { get; private set; }
     public string? DisplayName { get; private set; }
+    public bool IsAdmin { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(Token);
     public bool IsReady { get; private set; }
     public bool PersistentClearPending => persistentClearPending;
@@ -21,6 +21,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = response.Token;
         DisplayName = response.DisplayName;
+        IsAdmin = response.IsAdmin;
         persistentClearPending = false;
         restored = true;
         IsReady = true;
@@ -38,6 +39,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
             {
                 Token = result.Value.Token;
                 DisplayName = result.Value.DisplayName;
+                IsAdmin = result.Value.IsAdmin;
             }
             else if (result.Success && result.Value is not null)
             {
@@ -58,6 +60,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = null;
         DisplayName = null;
+        IsAdmin = false;
         persistentClearPending = true;
         await ClearPersistentAsync();
     }
@@ -66,6 +69,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = null;
         DisplayName = null;
+        IsAdmin = false;
         persistentClearPending = true;
         IsReady = true;
     }

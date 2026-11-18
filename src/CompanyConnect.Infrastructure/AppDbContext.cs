@@ -16,6 +16,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<GroupInvitation> GroupInvitations => Set<GroupInvitation>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -108,6 +109,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .IsUnique()
                 .HasFilter("[Status] = 0");
             e.HasIndex(x => new { x.InvitedUserId, x.Status });
+        });
+
+        b.Entity<ActivityEvent>(e =>
+        {
+            e.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);  // stored as text, readable in SQL
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
         });
 
         b.Entity<Notification>(e =>

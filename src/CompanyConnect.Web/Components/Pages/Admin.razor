@@ -1,0 +1,390 @@
+﻿@page "/admin"
+@using System.Globalization
+@using System.Text
+@using CompanyConnect.Web
+@inject AdminApiClient Api
+@inject AuthTokenStore Auth
+@inject IJSRuntime JS
+
+<PageTitle>Admin dashboard</PageTitle>
+
+<div class="page-heading">
+    <h1>Admin dashboard</h1>
+    <p>Usage, engagement and people across CompanyConnect.</p>
+</div>
+
+@if (!Auth.IsAdmin)
+{
+    <div class="social-card empty-state text-danger">You need administrator rights to view this page.</div>
+}
+else if (error is not null)
+{
+    <div class="social-card empty-state text-danger">@error</div>
+}
+else if (overview is null)
+{
+    <div class="social-card empty-state">Loading dashboard...</div>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="d-flex gap-2">
+            @foreach (var period in periods)
+            {
+                <button class="btn btn-sm @(days == period ? "btn-primary" : "btn-soft")"
+                        disabled="@refreshing" @onclick="() => ChangePeriodAsync(period)">
+                    Last @period days
+                </button>
+            }
+        </div>
+        <button class="btn btn-outline-primary btn-sm" @onclick="ExportCsvAsync">Export daily data (CSV)</button>
+    </div>
+
+    @* ---- Engagement ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><StatCard Title="Active today" Value="@overview.ActiveToday" Hint="logins, posts, comments or likes" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="Active, last 7 days" Value="@overview.ActiveLast7Days" Hint="distinct users" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="Active, last 30 days" Value="@overview.ActiveLast30Days" Hint="distinct users" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="Total users" Value="@overview.TotalUsers" Hint="@($"{overview.TotalGroups} groups")" /></div>
+    </div>
+
+    @* ---- Period figures (with trend vs the previous period of the same length) ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><StatCard Title="@($"New users ({days}d)")" Value="@overview.NewUsers.Current" Previous="@overview.NewUsers.Previous" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="@($"Posts ({days}d)")" Value="@overview.Posts.Current" Previous="@overview.Posts.Previous" Hint="@($"{overview.TotalPosts:N0} in total")" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="@($"Comments ({days}d)")" Value="@overview.Comments.Current" Previous="@overview.Comments.Previous" Hint="@($"{overview.TotalComments:N0} in total")" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="@($"Reactions ({days}d)")" Value="@overview.Reactions.Current" Previous="@overview.Reactions.Previous" Hint="@($"{overview.TotalReactions:N0} in total")" /></div>
+    </div>
+
+    @* ---- Charts ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-2">Daily active users</h3>
+                <LineChart Title="Daily active users" Labels="labels" Series="activeSeries" />
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-2">Daily activity</h3>
+                <LineChart Title="Daily activity" Labels="labels" Series="activitySeries" />
+            </div></div>
+        </div>
+    </div>
+
+    @* ---- Rankings ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Most active groups (posts, last @days days)</h3>
+                <BarList Items="groupBars" />
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Activity by department (posts + comments)</h3>
+                <BarList Items="departmentBars" />
+            </div></div>
+        </div>
+    </div>
+
+    <div class="social-card mb-3"><div class="social-card-body">
+        <h3 class="h6 mb-3">Top contributors (last @days days)</h3>
+        @if (overview.TopContributors.Count == 0)
+        {
+            <div class="text-muted small">Nobody has posted or commented in this period yet.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle admin-table mb-0">
+                    <thead><tr><th>Person</th><th>Department</th><th class="text-end">Posts</th><th class="text-end">Comments</th></tr></thead>
+                    <tbody>
+                        @foreach (var c in overview.TopContributors)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <Avatar UserId="@c.UserId" Name="@c.DisplayName" Class="avatar-sm" />
+                                        <a class="author-link" href="/profile/@c.UserId"><strong>@c.DisplayName</strong></a>
+                                    </div>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(c.Department) ? "—" : c.Department)</td>
+                                <td class="text-end">@c.Posts</td>
+                                <td class="text-end">@c.Comments</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div></div>
+
+    @* ---- People & roles ---- *@
+    <div class="social-card mb-3"><div class="social-card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h3 class="h6 mb-0">People &amp; roles</h3>
+            <div class="d-flex gap-2">
+                <input class="form-control form-control-sm" style="min-width:240px"
+                       placeholder="Search name, email, department..."
+                       @bind="search" @bind:event="oninput" @onkeydown="OnSearchKey" />
+                <button class="btn btn-soft btn-sm" @onclick="SearchAsync">Search</button>
+            </div>
+        </div>
+
+        @if (peopleError is not null)
+        {
+            <div class="text-danger mb-2">@peopleError</div>
+        }
+        @if (roleMessage is not null)
+        {
+            <div class="text-success mb-2">@roleMessage</div>
+        }
+
+        @if (people is null)
+        {
+            <div class="text-muted small">Loading people...</div>
+        }
+        else if (people.Items.Count == 0)
+        {
+            <div class="text-muted small">No one matches your search.</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle admin-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Person</th><th>Department</th><th>Joined</th><th>Last seen</th>
+                            <th class="text-end">Posts</th><th>Role</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var u in people.Items)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <Avatar UserId="@u.Id" Name="@u.DisplayName" Class="avatar-sm" />
+                                        <div>
+                                            <a class="author-link" href="/profile/@u.Id"><strong>@u.DisplayName</strong></a>
+                                            <div class="text-muted small">@u.Email</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td>@(string.IsNullOrWhiteSpace(u.Department) ? "—" : u.Department)</td>
+                                <td>@u.CreatedAt.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</td>
+                                <td>@(u.LastSeenAt is null ? "—" : u.LastSeenAt.Value.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture))</td>
+                                <td class="text-end">@u.Posts</td>
+                                <td>
+                                    @if (u.IsAdmin)
+                                    {
+                                        <span class="badge bg-primary">Admin</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Employee</span>
+                                    }
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            disabled="@(busyUserId == u.Id)" @onclick="() => ToggleAdminAsync(u)">
+                                        @(u.IsAdmin ? "Remove admin" : "Make admin")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <span class="text-muted small">@people.Total people · page @(page) of @TotalPages</span>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-soft btn-sm" disabled="@(page <= 1)" @onclick="() => GoToPageAsync(page - 1)">Previous</button>
+                    <button class="btn btn-soft btn-sm" disabled="@(page >= TotalPages)" @onclick="() => GoToPageAsync(page + 1)">Next</button>
+                </div>
+            </div>
+        }
+    </div></div>
+
+    <p class="text-muted small">Days are UTC calendar days. Trends compare the selected period with the previous period of the same length.</p>
+}
+
+@code {
+    private const int PageSize = 8;
+    private static readonly int[] periods = [7, 30, 90];
+
+    private int days = 30;
+    private AdminOverviewDto? overview;
+    private string? error;
+    private bool refreshing;
+
+    private List<string> labels = [];
+    private List<ChartSeries> activeSeries = [];
+    private List<ChartSeries> activitySeries = [];
+    private List<BarItem> groupBars = [];
+    private List<BarItem> departmentBars = [];
+
+    private PagedResult<AdminUserDto>? people;
+    private string search = "";
+    private string appliedSearch = "";
+    private int page = 1;
+    private string? peopleError;
+    private string? roleMessage;
+    private Guid? busyUserId;
+
+    private int TotalPages => people is null ? 1 : Math.Max(1, (int)Math.Ceiling(people.Total / (double)PageSize));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAdmin) return;
+        await LoadOverviewAsync();
+        if (error is null)
+            await LoadPeopleAsync();
+    }
+
+    private async Task LoadOverviewAsync()
+    {
+        refreshing = true;
+        try
+        {
+            var result = await Api.GetOverviewAsync(days);
+            if (result is null)
+            {
+                error = "The dashboard returned no data.";
+                return;
+            }
+
+            overview = result;
+            error = null;
+            BuildCharts(result);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
+        {
+            error = "You need administrator rights to view this page. If you were just promoted, sign out and sign in again.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running (and is the database migration applied)?";
+        }
+        finally
+        {
+            refreshing = false;
+        }
+    }
+
+    private void BuildCharts(AdminOverviewDto o)
+    {
+        labels = o.Daily.Select(d => d.Date.ToString("MMM d", CultureInfo.InvariantCulture)).ToList();
+        activeSeries =
+        [
+            new ChartSeries("Active users", o.Daily.Select(d => d.ActiveUsers).ToList(), "#2563eb")
+        ];
+        activitySeries =
+        [
+            new ChartSeries("Posts", o.Daily.Select(d => d.Posts).ToList(), "#16a34a"),
+            new ChartSeries("Comments", o.Daily.Select(d => d.Comments).ToList(), "#f59e0b"),
+            new ChartSeries("Reactions", o.Daily.Select(d => d.Reactions).ToList(), "#8b5cf6")
+        ];
+        groupBars = o.TopGroups
+            .Select(g => new BarItem(g.Name, g.Posts, $"{g.Members} member{(g.Members == 1 ? "" : "s")}"))
+            .ToList();
+        departmentBars = o.Departments
+            .Select(d => new BarItem(
+                d.Department,
+                d.Posts + d.Comments,
+                $"{d.Users} {(d.Users == 1 ? "person" : "people")} · {d.Posts} posts, {d.Comments} comments"))
+            .ToList();
+    }
+
+    private async Task ChangePeriodAsync(int period)
+    {
+        if (period == days) return;
+        days = period;
+        await LoadOverviewAsync();
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        if (overview is null) return;
+
+        var sb = new StringBuilder("date,active_users,new_users,posts,comments,reactions\n");
+        foreach (var d in overview.Daily)
+        {
+            sb.Append(d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',')
+              .Append(d.ActiveUsers).Append(',')
+              .Append(d.NewUsers).Append(',')
+              .Append(d.Posts).Append(',')
+              .Append(d.Comments).Append(',')
+              .Append(d.Reactions).Append('\n');
+        }
+
+        await JS.InvokeVoidAsync("companyConnectDownload", $"companyconnect-daily-{overview.Days}d.csv", sb.ToString());
+    }
+
+    private async Task LoadPeopleAsync()
+    {
+        try
+        {
+            people = await Api.GetUsersAsync(appliedSearch, page, PageSize);
+            peopleError = null;
+        }
+        catch (HttpRequestException)
+        {
+            peopleError = "Could not load the people list.";
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        appliedSearch = search.Trim();
+        page = 1;
+        await LoadPeopleAsync();
+    }
+
+    private async Task OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SearchAsync();
+    }
+
+    private async Task GoToPageAsync(int target)
+    {
+        page = Math.Clamp(target, 1, TotalPages);
+        await LoadPeopleAsync();
+    }
+
+    private async Task ToggleAdminAsync(AdminUserDto user)
+    {
+        busyUserId = user.Id;
+        roleMessage = null;
+        peopleError = null;
+        try
+        {
+            var problem = await Api.SetAdminAsync(user.Id, !user.IsAdmin);
+            if (problem is null)
+            {
+                roleMessage = $"{user.DisplayName} is now {(user.IsAdmin ? "an employee" : "an administrator")}. " +
+                              "The change applies the next time they sign in.";
+                await LoadPeopleAsync();
+            }
+            else
+            {
+                peopleError = problem;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            peopleError = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busyUserId = null;
+        }
+    }
+}

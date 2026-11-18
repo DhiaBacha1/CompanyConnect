@@ -6,6 +6,7 @@ using CompanyConnect.Application.Profiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using CompanyConnect.Application.Admin;
 
 namespace CompanyConnect.Infrastructure;
 
@@ -20,6 +21,7 @@ public static class DependencyInjection
                 options.User.RequireUniqueEmail = true;
                 options.Password.RequiredLength = 6;
             })
+            .AddRoles<IdentityRole<Guid>>()          // <-- new
             .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
@@ -30,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationPublisher, SignalRNotificationPublisher>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IProfileReader, ProfileReader>();
+        services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<ICurrentUser, AuthenticatedCurrentUser>();
         return services;
     }

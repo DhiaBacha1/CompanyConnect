@@ -73,7 +73,7 @@
 
     <div class="app-body">
         <aside class="app-sidebar">
-        <NavMenu UnreadNotifications="@unreadCount" />
+            <NavMenu UnreadNotifications="@unreadCount" IsAdmin="@AuthTokenStore.IsAdmin" />
         </aside>
 
         <main class="app-main">

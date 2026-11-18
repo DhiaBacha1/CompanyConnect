@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using CompanyConnect.Application.Admin;
 using CompanyConnect.Domain.Entities;
 using CompanyConnect.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -12,14 +13,15 @@ namespace CompanyConnect.Api.Controllers;
 
 public record RegisterRequest(string Email, string Password, string DisplayName);
 public record LoginRequest(string Email, string Password);
-public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName);
+public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName, bool IsAdmin);
 
 [ApiController]
 [Route("api/auth")]
 public class AuthController(
     UserManager<ApplicationUser> users,
     AppDbContext db,
-    IConfiguration configuration) : ControllerBase
+    IConfiguration configuration,
+    ILogger<AuthController> logger) : ControllerBase
 {
     [AllowAnonymous]
     [HttpPost("register")]
@@ -48,40 +50,69 @@ public class AuthController(
             DisplayName = displayName
         });
         await db.SaveChangesAsync(ct);
-        return Ok(CreateToken(identityUser));
+
+        // Emails listed in appsettings ("Admin:Emails") become administrators when they register.
+        if (AdminSeeder.GetAdminEmails(configuration).Contains(email))
+            await users.AddToRoleAsync(identityUser, AppRoles.Admin);
+
+        await LogActivityAsync(identityUser.Id, ActivityType.Register, ct);
+        return Ok(await CreateTokenAsync(identityUser));
     }
 
     [AllowAnonymous]
     [HttpPost("login")]
-    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
+    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken ct)
     {
         var email = request.Email?.Trim().ToLowerInvariant();
         var identityUser = await users.FindByEmailAsync(email ?? "");
         if (identityUser is null || !await users.CheckPasswordAsync(identityUser, request.Password))
             return Unauthorized(new { error = "Invalid email or password." });
 
-        return Ok(CreateToken(identityUser));
+        await LogActivityAsync(identityUser.Id, ActivityType.Login, ct);
+        return Ok(await CreateTokenAsync(identityUser));
     }
 
-    private AuthResponse CreateToken(ApplicationUser user)
+    // Analytics must never be able to break a login.
+    private async Task LogActivityAsync(Guid userId, ActivityType type, CancellationToken ct)
+    {
+        try
+        {
+            db.ActivityEvents.Add(new ActivityEvent { UserId = userId, Type = type });
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not record the {Type} activity event.", type);
+        }
+    }
+
+    private async Task<AuthResponse> CreateTokenAsync(ApplicationUser user)
     {
         var expiresAt = DateTime.UtcNow.AddHours(8);
-        var claims = new[]
+        var roles = await users.GetRolesAsync(user);
+
+        var claims = new List<Claim>
         {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Name, user.DisplayName),
-            new Claim(ClaimTypes.Email, user.Email ?? user.UserName ?? "")
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.DisplayName),
+            new(ClaimTypes.Email, user.Email ?? user.UserName ?? "")
         };
+        claims.AddRange(roles.Select(role => new Claim(ClaimTypes.Role, role)));
+
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-        var issuer = configuration["Jwt:Issuer"];
-        var audience = configuration["Jwt:Audience"];
         var token = new JwtSecurityToken(
-            issuer: issuer,
-            audience: audience,
+            issuer: configuration["Jwt:Issuer"],
+            audience: configuration["Jwt:Audience"],
             claims: claims,
             expires: expiresAt,
             signingCredentials: credentials);
-        return new AuthResponse(new JwtSecurityTokenHandler().WriteToken(token), expiresAt, user.Id, user.DisplayName);
+
+        return new AuthResponse(
+            new JwtSecurityTokenHandler().WriteToken(token),
+            expiresAt,
+            user.Id,
+            user.DisplayName,
+            roles.Contains(AppRoles.Admin));
     }
 }

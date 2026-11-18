@@ -1,0 +1,76 @@
+﻿@using System.Globalization
+@using System.Net
+@using System.Text
+
+<div class="chart-wrap">
+    <div class="chart-legend">
+        @foreach (var s in Series)
+        {
+            <span class="chart-legend-item"><span class="chart-dot" style="background:@s.Color"></span>@s.Name</span>
+        }
+    </div>
+    @if (Labels.Count == 0)
+    {
+        <div class="text-muted small">No data for this period.</div>
+    }
+    else
+    {
+        @((MarkupString)BuildSvg())
+    }
+</div>
+
+@code {
+    private const int W = 640, H = 240, L = 40, R = 12, T = 12, B = 30;
+
+    [Parameter] public IReadOnlyList<string> Labels { get; set; } = [];
+    [Parameter] public IReadOnlyList<ChartSeries> Series { get; set; } = [];
+    [Parameter] public string Title { get; set; } = "Chart";
+
+    // Always format numbers with a dot: SVG breaks with "12,5" on French/Arabic cultures.
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // The SVG is built as a string (not Razor markup) because Razor treats <text> specially.
+    private string BuildSvg()
+    {
+        var n = Labels.Count;
+        var max = Series.SelectMany(s => s.Values).DefaultIfEmpty(0).Max();
+        var step = Math.Max(1, (int)Math.Ceiling(Math.Max(max, 1) / 4.0));
+        var top = step * 4;
+        double plotW = W - L - R;
+        double plotH = H - T - B;
+
+        double X(int idx) => n == 1 ? L + plotW / 2 : L + idx * plotW / (n - 1);
+        double Y(double val) => T + plotH - val * plotH / top;
+
+        var sb = new StringBuilder();
+        sb.Append($"<svg viewBox=\"0 0 {W} {H}\" class=\"chart-svg\" role=\"img\" aria-label=\"{WebUtility.HtmlEncode(Title)}\">");
+
+        // horizontal grid lines + y-axis labels
+        for (var t = 0; t <= 4; t++)
+        {
+            var y = Y(step * t);
+            sb.Append($"<line x1=\"{L}\" y1=\"{F(y)}\" x2=\"{W - R}\" y2=\"{F(y)}\" class=\"chart-grid\"/>");
+            sb.Append($"<text x=\"{L - 6}\" y=\"{F(y + 4)}\" text-anchor=\"end\" class=\"chart-axis\">{step * t}</text>");
+        }
+
+        // x-axis labels (about 6 of them)
+        var every = Math.Max(1, (int)Math.Ceiling(n / 6.0));
+        for (var k = 0; k < n; k += every)
+            sb.Append($"<text x=\"{F(X(k))}\" y=\"{H - 8}\" text-anchor=\"middle\" class=\"chart-axis\">{WebUtility.HtmlEncode(Labels[k])}</text>");
+
+        // one polyline + hoverable dots per series
+        foreach (var s in Series)
+        {
+            var points = string.Join(" ", s.Values.Select((v, idx) => $"{F(X(idx))},{F(Y(v))}"));
+            sb.Append($"<polyline points=\"{points}\" fill=\"none\" stroke=\"{s.Color}\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>");
+            for (var k = 0; k < s.Values.Count && k < n; k++)
+            {
+                var tip = WebUtility.HtmlEncode($"{s.Name} · {Labels[k]}: {s.Values[k]}");
+                sb.Append($"<circle cx=\"{F(X(k))}\" cy=\"{F(Y(s.Values[k]))}\" r=\"3\" fill=\"{s.Color}\"><title>{tip}</title></circle>");
+            }
+        }
+
+        sb.Append("</svg>");
+        return sb.ToString();
+    }
+}

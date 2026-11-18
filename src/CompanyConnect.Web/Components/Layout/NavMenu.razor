@@ -2,6 +2,8 @@
 
 @code {
     [Parameter] public int UnreadNotifications { get; set; }
+    [Parameter] public bool IsAdmin { get; set; }
+
 }
 
 <nav class="nav-panel">
@@ -17,6 +19,11 @@
         }
     </NavLink>
     <NavLink class="nav-link" href="profile"><span class="nav-icon">◉</span>My profile</NavLink>
+    @if (IsAdmin)
+    {
+        <span class="nav-section-label">Admin</span>
+        <NavLink class="nav-link" href="admin"><span class="nav-icon">⚙</span>Admin Panel</NavLink>
+    }
     <span class="nav-section-label">Account</span>
     <NavLink class="nav-link" href="login"><span class="nav-icon">↪</span>Login</NavLink>
     <NavLink class="nav-link" href="register"><span class="nav-icon">＋</span>Register</NavLink>

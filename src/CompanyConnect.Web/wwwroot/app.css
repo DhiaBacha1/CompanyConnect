@@ -167,3 +167,120 @@ h1, h2, h3, h4, h5, h6 { font-weight: 750; letter-spacing: -.02em; }
     .author-link:hover .author-name {
         text-decoration: underline;
     }
+/* ---- Admin dashboard ---- */
+.stat-card {
+    padding: 16px 18px;
+    height: 100%;
+}
+
+.stat-title {
+    font-size: .78rem;
+    color: #6b7280;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    font-weight: 600;
+}
+
+.stat-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-top: 4px;
+}
+
+.stat-delta {
+    font-size: .8rem;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+    .stat-delta.up {
+        color: #16a34a;
+    }
+
+    .stat-delta.down {
+        color: #dc2626;
+    }
+
+    .stat-delta.flat {
+        color: #6b7280;
+    }
+
+.stat-hint {
+    font-size: .8rem;
+    color: #6b7280;
+    margin-top: 2px;
+}
+
+.chart-wrap {
+    width: 100%;
+}
+
+.chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 6px;
+    font-size: .85rem;
+    color: #4b5563;
+}
+
+.chart-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.chart-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.chart-grid {
+    stroke: #e5e7eb;
+    stroke-width: 1;
+}
+
+.chart-axis {
+    fill: #6b7280;
+    font-size: 11px;
+}
+
+.bar-row {
+    margin-bottom: 12px;
+}
+
+.bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: .9rem;
+}
+
+.bar-track {
+    height: 8px;
+    background: #e5e7eb;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 4px 0 2px;
+}
+
+.bar-fill {
+    height: 100%;
+    background: #2563eb;
+    border-radius: 999px;
+}
+
+.admin-table th {
+    font-size: .75rem;
+    text-transform: uppercase;
+    color: #6b7280;
+    letter-spacing: .04em;
+}
