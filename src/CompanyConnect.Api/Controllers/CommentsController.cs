@@ -1,6 +1,8 @@
 using CompanyConnect.Application.Posts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CompanyConnect.Application.Moderation;
+
 
 namespace CompanyConnect.Api.Controllers;
 
@@ -9,7 +11,10 @@ public record CreateCommentRequest(string Content);
 [ApiController]
 [Authorize]
 [Route("api/posts/{postId:guid}/comments")]
-public class CommentsController(CreateCommentHandler create, GetCommentsHandler get) : ControllerBase
+public class CommentsController(
+    CreateCommentHandler create,
+    GetCommentsHandler get,
+    IModerationService moderation) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<CommentDto>> Create(Guid postId, CreateCommentRequest req, CancellationToken ct)
@@ -32,4 +37,44 @@ public class CommentsController(CreateCommentHandler create, GetCommentsHandler 
     [HttpGet]
     public Task<IReadOnlyList<CommentDto>> Get(Guid postId, CancellationToken ct = default)
         => get.HandleAsync(postId, ct);
+
+    [HttpPut("{commentId:guid}")]
+    public async Task<ActionResult<CommentDto>> Edit(
+    Guid postId, Guid commentId, EditContentRequest req, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await moderation.EditCommentAsync(commentId, req.Content, ct));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
+
+    [HttpDelete("{commentId:guid}")]
+    public async Task<IActionResult> Delete(Guid postId, Guid commentId, CancellationToken ct)
+    {
+        try
+        {
+            await moderation.DeleteCommentAsync(commentId, ct);
+            return NoContent();
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
 }

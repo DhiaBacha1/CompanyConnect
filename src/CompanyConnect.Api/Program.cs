@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using CompanyConnect.Api;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +29,36 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
              ValidateAudience = true,
              ValidAudience = builder.Configuration["Jwt:Audience"],
             ValidateLifetime = true
+        };
+        options.Events = new JwtBearerEvents
+        {
+            // Runs after the token signature is verified. We re-check the account in the database, so:
+            //  - a deactivated (or deleted) user is rejected immediately, not when the token expires;
+            //  - role changes (promote / demote) apply immediately, without logging in again.
+            OnTokenValidated = async context =>
+            {
+                var identity = context.Principal?.Identity as ClaimsIdentity;
+                var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (identity is null || userId is null)
+                {
+                    context.Fail("Invalid token.");
+                    return;
+                }
+
+                var users = context.HttpContext.RequestServices
+                    .GetRequiredService<UserManager<ApplicationUser>>();
+                var user = await users.FindByIdAsync(userId);
+                if (user is null || await users.IsLockedOutAsync(user))
+                {
+                    context.Fail("This account is not active.");
+                    return;
+                }
+
+                foreach (var claim in identity.FindAll(identity.RoleClaimType).ToList())
+                    identity.RemoveClaim(claim);
+                foreach (var role in await users.GetRolesAsync(user))
+                    identity.AddClaim(new Claim(identity.RoleClaimType, role));
+            }
         };
     });
 builder.Services.AddAuthorization();

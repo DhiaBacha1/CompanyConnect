@@ -44,7 +44,8 @@ public record AdminUserDto(
     DateTime CreatedAt,
     DateTime? LastSeenAt,
     int Posts,
-    bool IsAdmin);
+    bool IsAdmin,
+    bool IsDeactivated);
 
 public record PagedResult<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
@@ -54,4 +55,5 @@ public interface IAdminService
     Task<PagedResult<AdminUserDto>> GetUsersAsync(
         string? search, int page, int pageSize, CancellationToken ct = default);
     Task SetAdminAsync(Guid userId, bool isAdmin, CancellationToken ct = default);
+    Task SetActiveAsync(Guid userId, bool isActive, Guid actingAdminId, CancellationToken ct = default);
 }

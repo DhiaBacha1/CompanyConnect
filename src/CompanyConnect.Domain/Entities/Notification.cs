@@ -4,7 +4,8 @@ public enum NotificationType
 {
     GroupInvitation,
     Comment,
-    Reaction
+    Reaction,
+    Moderation
 }
 
 public class Notification
@@ -17,4 +18,5 @@ public class Notification
     public string? Link { get; set; }
     public bool IsRead { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+   
 }

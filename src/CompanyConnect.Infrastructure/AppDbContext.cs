@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<GroupInvitation> GroupInvitations => Set<GroupInvitation>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
+    public DbSet<ContentReport> ContentReports => Set<ContentReport>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -111,6 +112,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(x => new { x.InvitedUserId, x.Status });
         });
 
+        b.Entity<ContentReport>(e =>
+        {
+            e.Property(x => x.TargetType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Details).HasMaxLength(500).IsRequired();
+            e.Property(x => x.Resolution).HasMaxLength(200);
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+            e.HasIndex(x => new { x.TargetType, x.TargetId });
+        });
+
         b.Entity<ActivityEvent>(e =>
         {
             e.Property(x => x.Type).HasConversion<string>().HasMaxLength(30);  // stored as text, readable in SQL
@@ -126,5 +138,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => new { x.UserId, x.IsRead, x.CreatedAt });
         });
+
+
     }
 }

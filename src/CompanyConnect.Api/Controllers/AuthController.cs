@@ -67,6 +67,9 @@ public class AuthController(
         var identityUser = await users.FindByEmailAsync(email ?? "");
         if (identityUser is null || !await users.CheckPasswordAsync(identityUser, request.Password))
             return Unauthorized(new { error = "Invalid email or password." });
+        if (await users.IsLockedOutAsync(identityUser))
+            return StatusCode(StatusCodes.Status403Forbidden,
+                new { error = "This account has been deactivated. Please contact an administrator." });
 
         await LogActivityAsync(identityUser.Id, ActivityType.Login, ct);
         return Ok(await CreateTokenAsync(identityUser));

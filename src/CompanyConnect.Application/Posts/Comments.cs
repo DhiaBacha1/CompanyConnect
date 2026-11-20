@@ -4,8 +4,7 @@ using CompanyConnect.Application.Notifications;
 namespace CompanyConnect.Application.Posts;
 
 public record CreateCommentCommand(Guid PostId, string Content);
-public record CommentDto(Guid Id, Guid PostId, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt);
-
+public record CommentDto(Guid Id, Guid PostId, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt, DateTime? EditedAt = null);
 public interface ICommentRepository
 {
     Task<bool> PostExistsAsync(Guid postId, CancellationToken ct = default);

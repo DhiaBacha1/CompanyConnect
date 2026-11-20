@@ -4,8 +4,7 @@ namespace CompanyConnect.Application.Posts;
 
 public record CreatePostCommand(string Content);
 public record CreateGroupPostCommand(Guid GroupId, string Content);
-public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt, Guid? GroupId = null);
-
+public record PostDto(Guid Id, Guid AuthorId, string AuthorName, string Content, DateTime CreatedAt, Guid? GroupId = null, DateTime? EditedAt = null);
 public interface ICurrentUser
 {
     Guid UserId { get; }

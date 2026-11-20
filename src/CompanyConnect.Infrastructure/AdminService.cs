@@ -225,6 +225,16 @@ public sealed class AdminService(
                 .ToListAsync(ct))
             .ToHashSet();
 
+        var lockouts = await db.Users
+    .Where(u => ids.Contains(u.Id))
+    .Select(u => new { u.Id, u.LockoutEnabled, u.LockoutEnd })
+    .ToListAsync(ct);
+        var now = DateTimeOffset.UtcNow;
+        var deactivatedIds = lockouts
+            .Where(l => l.LockoutEnabled && l.LockoutEnd > now)
+            .Select(l => l.Id)
+            .ToHashSet();
+
         var items = pageUsers.Select(u => new AdminUserDto(
             u.Id,
             u.DisplayName,
@@ -234,9 +244,36 @@ public sealed class AdminService(
             u.CreatedAt,
             lastSeen.TryGetValue(u.Id, out var seen) ? seen : null,
             postCounts.GetValueOrDefault(u.Id),
-            adminIds.Contains(u.Id))).ToList();
+            adminIds.Contains(u.Id),
+            deactivatedIds.Contains(u.Id))).ToList();
+
 
         return new PagedResult<AdminUserDto>(items, total, page, pageSize);
+    }
+
+    public async Task SetActiveAsync(Guid userId, bool isActive, Guid actingAdminId, CancellationToken ct = default)
+    {
+        var user = await users.FindByIdAsync(userId.ToString())
+            ?? throw new KeyNotFoundException("User not found.");
+
+        IdentityResult result;
+        if (isActive)
+        {
+            result = await users.SetLockoutEndDateAsync(user, null);
+        }
+        else
+        {
+            if (userId == actingAdminId)
+                throw new ArgumentException("You cannot deactivate your own account.");
+            if (await users.IsInRoleAsync(user, AppRoles.Admin))
+                throw new ArgumentException("Remove the administrator role first, then deactivate this account.");
+
+            await users.SetLockoutEnabledAsync(user, true);
+            result = await users.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue);
+        }
+
+        if (!result.Succeeded)
+            throw new ArgumentException(string.Join(" ", result.Errors.Select(e => e.Description)));
     }
 
     public async Task SetAdminAsync(Guid userId, bool isAdmin, CancellationToken ct = default)

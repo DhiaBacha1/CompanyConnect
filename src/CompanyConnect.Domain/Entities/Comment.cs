@@ -9,4 +9,6 @@ public class Comment
     public User? Author { get; set; }
     public string Content { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? EditedAt { get; set; }
+    public bool IsHidden { get; set; }   // hidden by a moderator (reversible)
 }
