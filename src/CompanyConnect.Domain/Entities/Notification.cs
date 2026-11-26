@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace CompanyConnect.Domain.Entities;
 
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum NotificationType
 {
     GroupInvitation,

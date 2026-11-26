@@ -1,0 +1,181 @@
+﻿@inject PostsApiClient Api
+@inject AuthTokenStore Auth
+
+@if (Auth.IsAuthenticated)
+{
+    <div class="content-actions">
+        @if (IsOwner)
+        {
+            <button type="button" class="link-action" disabled="@busy" @onclick="StartEdit">Edit</button>
+            <button type="button" class="link-action link-danger" disabled="@busy" @onclick="StartDelete">Delete</button>
+        }
+        else
+        {
+            <button type="button" class="link-action" disabled="@busy" @onclick="StartReport">Report</button>
+        }
+    </div>
+
+    @if (mode == Mode.Edit)
+    {
+        <div class="action-panel">
+            <textarea class="form-control form-control-sm" rows="3" maxlength="2000"
+                      @bind="editText" @bind:event="oninput"></textarea>
+            <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-primary btn-sm" @onclick="SaveEditAsync"
+                        disabled="@(busy || string.IsNullOrWhiteSpace(editText))">
+                    @(busy ? "Saving..." : "Save")
+                </button>
+                <button type="button" class="btn btn-soft btn-sm" disabled="@busy" @onclick="Cancel">Cancel</button>
+            </div>
+        </div>
+    }
+    else if (mode == Mode.Delete)
+    {
+        <div class="action-panel">
+            <div class="small mb-2">
+                Delete this @Noun? @(TargetType == "Post" ? "Its comments and likes will be deleted too. " : "")This cannot be undone.
+            </div>
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-danger btn-sm" disabled="@busy" @onclick="DeleteAsync">
+                    @(busy ? "Deleting..." : "Yes, delete")
+                </button>
+                <button type="button" class="btn btn-soft btn-sm" disabled="@busy" @onclick="Cancel">Cancel</button>
+            </div>
+        </div>
+    }
+    else if (mode == Mode.Report)
+    {
+        <div class="action-panel">
+            <div class="small fw-semibold mb-1">Why are you reporting this @Noun?</div>
+            <select class="form-select form-select-sm" @bind="reportReason">
+                <option value="">Choose a reason...</option>
+                <option value="Spam">Spam</option>
+                <option value="Harassment">Harassment or bullying</option>
+                <option value="Inappropriate">Inappropriate content</option>
+                <option value="Misinformation">Misinformation</option>
+                <option value="Other">Something else</option>
+            </select>
+            <textarea class="form-control form-control-sm mt-2" rows="2" maxlength="500"
+                      placeholder="Add details (optional)" @bind="reportDetails" @bind:event="oninput"></textarea>
+            <div class="d-flex gap-2 mt-2">
+                <button type="button" class="btn btn-primary btn-sm" @onclick="ReportAsync"
+                        disabled="@(busy || string.IsNullOrEmpty(reportReason))">
+                    @(busy ? "Sending..." : "Send report")
+                </button>
+                <button type="button" class="btn btn-soft btn-sm" disabled="@busy" @onclick="Cancel">Cancel</button>
+            </div>
+        </div>
+    }
+
+    @if (message is not null)
+    {
+        <div class="text-success small mt-1">@message</div>
+    }
+    @if (error is not null)
+    {
+        <div class="text-danger small mt-1">@error</div>
+    }
+}
+
+@code {
+    private enum Mode { None, Edit, Delete, Report }
+
+    [Parameter] public string TargetType { get; set; } = "Post";   // "Post" or "Comment"
+    [Parameter] public Guid TargetId { get; set; }
+    [Parameter] public Guid AuthorId { get; set; }
+    [Parameter] public Guid? PostId { get; set; }                  // needed for comments
+    [Parameter] public string Content { get; set; } = "";
+    [Parameter] public EventCallback OnChanged { get; set; }       // the page reloads its data
+
+    private Mode mode = Mode.None;
+    private bool busy;
+    private string editText = "";
+    private string reportReason = "";
+    private string reportDetails = "";
+    private string? message;
+    private string? error;
+
+    private bool IsOwner => Auth.UserId == AuthorId;
+    private string Noun => TargetType.ToLowerInvariant();
+
+    private void StartEdit()
+    {
+        Reset();
+        editText = Content;
+        mode = Mode.Edit;
+    }
+
+    private void StartDelete()
+    {
+        Reset();
+        mode = Mode.Delete;
+    }
+
+    private void StartReport()
+    {
+        Reset();
+        reportReason = "";
+        reportDetails = "";
+        mode = Mode.Report;
+    }
+
+    private void Cancel()
+    {
+        mode = Mode.None;
+        error = null;
+    }
+
+    private void Reset()
+    {
+        error = null;
+        message = null;
+    }
+
+    private Task SaveEditAsync() => RunAsync(
+        () => TargetType == "Post"
+            ? Api.EditPostAsync(TargetId, editText)
+            : Api.EditCommentAsync(PostId ?? Guid.Empty, TargetId, editText),
+        successMessage: null,
+        notifyParent: true);
+
+    private Task DeleteAsync() => RunAsync(
+        () => TargetType == "Post"
+            ? Api.DeletePostAsync(TargetId)
+            : Api.DeleteCommentAsync(PostId ?? Guid.Empty, TargetId),
+        successMessage: null,
+        notifyParent: true);
+
+    private Task ReportAsync() => RunAsync(
+        () => Api.ReportAsync(TargetType, TargetId, reportReason, reportDetails),
+        successMessage: "Thank you. A moderator will review this report.",
+        notifyParent: false);
+
+    // Runs one API call. Each call returns null on success, or an error message.
+    private async Task RunAsync(Func<Task<string?>> action, string? successMessage, bool notifyParent)
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var problem = await action();
+            if (problem is not null)
+            {
+                error = problem;
+                return;
+            }
+
+            mode = Mode.None;
+            message = successMessage;
+            if (notifyParent)
+                await OnChanged.InvokeAsync();
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

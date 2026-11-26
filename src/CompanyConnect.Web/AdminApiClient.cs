@@ -33,17 +33,30 @@ public record AdminOverviewDto(
     List<DepartmentStatDto> Departments);
 
 public record AdminUserDto(
-    Guid Id,
-    string DisplayName,
-    string Email,
-    string Department,
-    string JobTitle,
-    DateTime CreatedAt,
-    DateTime? LastSeenAt,
-    int Posts,
-    bool IsAdmin);
+    Guid Id, string DisplayName, string Email, string Department, string JobTitle,
+    DateTime CreatedAt, DateTime? LastSeenAt, int Posts, bool IsAdmin, bool IsDeactivated);
 
 public record PagedResult<T>(List<T> Items, int Total, int Page, int PageSize);
+
+public record ReportDto(
+    Guid Id,
+    string TargetType,
+    Guid TargetId,
+    string Reason,
+    string Details,
+    string ReporterName,
+    DateTime CreatedAt,
+    string Status,
+    string? Resolution,
+    DateTime? ResolvedAt,
+    bool TargetExists,
+    bool TargetHidden,
+    Guid? TargetAuthorId,
+    string? TargetAuthorName,
+    string? TargetContent,
+    int OpenReports);
+
+public record CountDto(int Count);
 
 // Small helper types used by the chart components.
 public record ChartSeries(string Name, IReadOnlyList<int> Values, string Color);
@@ -72,5 +85,43 @@ public class AdminApiClient(HttpClient http)
 
         var body = await response.Content.ReadFromJsonOrDefaultAsync<PostsApiClient.ErrorBody>(cancellationToken);
         return body?.Error ?? "Could not change the role.";
+    }
+    // Returns null on success, or an error message.
+    public async Task<string?> SetActiveAsync(Guid userId, bool isActive, CancellationToken cancellationToken = default)
+    {
+        var response = await http.PutAsJsonAsync($"api/admin/users/{userId}/active", new { isActive }, cancellationToken);
+        return await ReadErrorAsync(response, "Could not change the account status.", cancellationToken);
+    }
+
+    public Task<PagedResult<ReportDto>?> GetReportsAsync(
+        bool openOnly, int page, int pageSize, CancellationToken cancellationToken = default)
+        => http.GetFromJsonOrDefaultAsync<PagedResult<ReportDto>>(
+            $"api/admin/reports?status={(openOnly ? "open" : "resolved")}&page={page}&pageSize={pageSize}",
+            cancellationToken);
+
+    public async Task<int> GetOpenReportCountAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await http.GetFromJsonOrDefaultAsync<CountDto>("api/admin/reports/open-count", cancellationToken);
+        return result?.Count ?? 0;
+    }
+
+    // action: "dismiss", "hide", "delete" or "restore". Returns null on success, or an error message.
+    public async Task<string?> ResolveReportAsync(Guid reportId, string action, CancellationToken cancellationToken = default)
+    {
+        var response = await http.PostAsJsonAsync($"api/admin/reports/{reportId}/resolve", new { action }, cancellationToken);
+        return await ReadErrorAsync(response, "Could not complete the moderation action.", cancellationToken);
+    }
+
+    private static async Task<string?> ReadErrorAsync(
+        HttpResponseMessage response, string fallback, CancellationToken cancellationToken)
+    {
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
+        if (response.StatusCode == HttpStatusCode.Forbidden)
+            return "You do not have permission to do this.";
+        if (response.IsSuccessStatusCode) return null;
+
+        var body = await response.Content.ReadFromJsonOrDefaultAsync<PostsApiClient.ErrorBody>(cancellationToken);
+        return body?.Error ?? fallback;
     }
 }

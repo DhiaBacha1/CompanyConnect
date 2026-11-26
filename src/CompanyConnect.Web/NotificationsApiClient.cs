@@ -18,6 +18,19 @@ public class NotificationsApiClient(HttpClient http, AuthTokenStore tokenStore, 
 
     public event Action<NotificationDto>? NotificationReceived;
     public event Action? UnreadCountChanged;
+    public async Task<string?> MarkAllReadAsync()
+    {
+        var response = await http.PostAsync("api/notifications/read-all", null);
+        if (response.IsSuccessStatusCode)
+        {
+            UnreadCountChanged?.Invoke();
+            return null;
+        }
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            return "Your session has expired. Please sign in again.";
+        var body = await response.Content.ReadFromJsonOrDefaultAsync<ErrorBody>();
+        return body?.Error ?? "Could not mark the notifications as read.";
+    }
 
     public async Task<List<NotificationDto>> GetAsync()
         => await http.GetFromJsonOrDefaultAsync<List<NotificationDto>>("api/notifications") ?? [];

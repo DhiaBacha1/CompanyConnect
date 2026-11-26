@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using CompanyConnect.Application.Admin;
 using CompanyConnect.Application.Moderation;
+using CompanyConnect.Application.Community;
 
 
 namespace CompanyConnect.Infrastructure;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminService, AdminService>();
         services.AddScoped<ICurrentUser, AuthenticatedCurrentUser>();
         services.AddScoped<IModerationService, ModerationService>();
+        services.AddScoped<ICommunityService, CommunityService>();
         return services;
     }
 }

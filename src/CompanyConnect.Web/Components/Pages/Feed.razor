@@ -54,11 +54,11 @@ else
                     <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
                     <div class="author-meta">
                         <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
-                
-                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · CompanyConnect</span>
+                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · CompanyConnect@(post.EditedAt is null ? "" : " · edited")</span>
                     </div>
                 </div>
                 <p class="post-content">@post.Content</p>
+                <ContentActions @key="post.Id" TargetType="Post" TargetId="@post.Id" AuthorId="@post.AuthorId" Content="@post.Content" OnChanged="LoadAsync" />
                 <div class="post-actions">
                     <button class="action-button @(IsLiked(post.Id) ? "is-active" : "")"
                             @onclick="() => ToggleLikeAsync(post.Id)"
@@ -75,7 +75,11 @@ else
                             <a class="author-link" href="/profile/@comment.AuthorId"><Avatar UserId="@comment.AuthorId" Name="@comment.AuthorName" Class="avatar-sm" /></a>                            <div class="comment-bubble">
                                 <strong>@comment.AuthorName</strong>
                                 <div>@comment.Content</div>
-                                <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g")</small>
+                                <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g") · @if (comment.EditedAt is not null)
+                                {
+                                    <text>edited</text>
+                                }</small>
+                                <ContentActions @key="comment.Id" TargetType="Comment" TargetId="@comment.Id" PostId="@post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="LoadAsync" />
                             </div>
                         </div>
                     }

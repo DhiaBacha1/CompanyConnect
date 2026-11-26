@@ -284,3 +284,72 @@ h1, h2, h3, h4, h5, h6 { font-weight: 750; letter-spacing: -.02em; }
     color: #6b7280;
     letter-spacing: .04em;
 }
+/* ---- Moderation ---- */
+.content-actions {
+    display: flex;
+    gap: 14px;
+    margin: -6px 0 8px;
+}
+
+.comment-bubble .content-actions {
+    margin: 2px 0 0;
+}
+
+.link-action {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--cc-muted);
+    cursor: pointer;
+}
+
+    .link-action:hover {
+        color: var(--cc-primary);
+        text-decoration: underline;
+    }
+
+    .link-action.link-danger:hover {
+        color: #dc2626;
+    }
+
+    .link-action:disabled {
+        opacity: .5;
+        cursor: default;
+    }
+
+.action-panel {
+    margin: 4px 0 10px;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.report-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+}
+
+.reported-content {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f3f4f6;
+    white-space: pre-wrap;
+}
+/* ---- Buttons that look like nav links (Log out) ---- */
+button.nav-link {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}

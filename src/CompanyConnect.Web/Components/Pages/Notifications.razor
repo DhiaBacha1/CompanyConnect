@@ -13,7 +13,12 @@
         Stay up to date with activity around your account.
     </p>
 </div>
-
+@if (notifications is not null && notifications.Any(n => !n.IsRead))
+{
+    <div class="mb-3">
+        <button class="btn btn-soft btn-sm" @onclick="MarkAllReadAsync">Mark all as read</button>
+    </div>
+}
 @if (error is not null)
 {
     <p class="text-danger">@error</p>
@@ -35,7 +40,16 @@ else
             <div class="social-card-body d-flex align-items-center gap-3">
                 <div class="avatar avatar-sm">!</div>
                 <div class="flex-grow-1">
-                    <p class="mb-1">@notification.Message</p>
+                    <p class="mb-1">
+    @if (!string.IsNullOrEmpty(notification.Link))
+    {
+        <a class="text-decoration-none" href="@notification.Link">@notification.Message</a>
+    }
+    else
+    {
+        @notification.Message
+    }
+</p>
                 <small class="text-muted">@notification.CreatedAt.ToLocalTime().ToString("g")</small>
                 </div>
                 @if (!notification.IsRead)
@@ -54,6 +68,13 @@ else
     private List<NotificationDto>? notifications;
     private string? error;
 
+    private async Task MarkAllReadAsync()
+{
+    error = await Api.MarkAllReadAsync();
+    if (error is null && notifications is not null)
+        notifications = notifications.Select(n => n with { IsRead = true }).ToList();
+}
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || !AuthTokenStore.IsAuthenticated) return;
@@ -61,13 +82,27 @@ else
         try
         {
             notifications = await Api.GetAsync();
-            Api.NotificationReceived += OnNotificationReceived;
-            await Api.StartAsync();
         }
         catch (HttpRequestException)
         {
             notifications = [];
             error = "Cannot reach the API. Is it running?";
+        }
+
+        // Sans cette ligne, Blazor ne redessine pas la page après un chargement fait dans
+        // OnAfterRenderAsync : elle resterait sur "Loading..." jusqu'à la prochaine notification.
+        await InvokeAsync(StateHasChanged);
+
+        // La liste est déjà affichée : le temps réel est un bonus, une panne ne doit pas la casser.
+        try
+        {
+            Api.NotificationReceived += OnNotificationReceived;
+            await Api.StartAsync();
+        }
+        catch (Exception)
+        {
+            error = "Live updates are unavailable right now.";
+            await InvokeAsync(StateHasChanged);
         }
     }
 

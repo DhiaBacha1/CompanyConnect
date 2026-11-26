@@ -13,6 +13,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     public string? Token { get; private set; }
     public string? DisplayName { get; private set; }
     public bool IsAdmin { get; private set; }
+    public Guid? UserId { get; private set; }
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(Token);
     public bool IsReady { get; private set; }
     public bool PersistentClearPending => persistentClearPending;

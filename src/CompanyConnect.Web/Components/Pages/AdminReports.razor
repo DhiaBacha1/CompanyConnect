@@ -1,0 +1,247 @@
+﻿@page "/admin/reports"
+@using System.Globalization
+@using CompanyConnect.Web
+@inject AdminApiClient Api
+@inject AuthTokenStore Auth
+
+<PageTitle>Moderation</PageTitle>
+
+<div class="page-heading">
+    <h1>Moderation</h1>
+    <p>Review what members have reported. Hidden content can be restored; deleted content cannot.</p>
+</div>
+
+@if (!Auth.IsAdmin)
+{
+    <div class="social-card empty-state text-danger">You need administrator rights to view this page.</div>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="d-flex gap-2">
+            <button class="btn btn-sm @(openOnly ? "btn-primary" : "btn-soft")" @onclick="() => SwitchAsync(true)">Open</button>
+            <button class="btn btn-sm @(!openOnly ? "btn-primary" : "btn-soft")" @onclick="() => SwitchAsync(false)">Resolved</button>
+        </div>
+        <a class="btn btn-soft btn-sm" href="/admin">← Back to dashboard</a>
+    </div>
+
+    @if (message is not null)
+    {
+        <div class="text-success mb-2">@message</div>
+    }
+    @if (error is not null)
+    {
+        <div class="text-danger mb-2">@error</div>
+    }
+
+    @if (reports is null)
+    {
+        <div class="social-card empty-state">Loading reports...</div>
+    }
+    else if (reports.Items.Count == 0)
+    {
+        <div class="social-card empty-state">
+            @(openOnly ? "No open reports. Nothing needs your attention right now. 🎉" : "No resolved reports yet.")
+        </div>
+    }
+    else
+    {
+        @foreach (var r in reports.Items)
+        {
+            <div class="social-card mb-3" @key="r.Id">
+                <div class="social-card-body">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-2">
+                        <div class="d-flex flex-wrap gap-1">
+                            <span class="badge bg-dark">@r.TargetType</span>
+                            <span class="badge bg-warning text-dark">@r.Reason</span>
+                            @if (r.OpenReports > 1)
+                            {
+                                <span class="badge bg-danger">@r.OpenReports open reports</span>
+                            }
+                            @if (r.TargetHidden)
+                            {
+                                <span class="badge bg-secondary">Hidden</span>
+                            }
+                            @if (!r.TargetExists)
+                            {
+                                <span class="badge bg-secondary">Deleted</span>
+                            }
+                        </div>
+                        <span class="text-muted small">
+                            Reported by @r.ReporterName · @When(r.CreatedAt)
+                        </span>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(r.Details))
+                    {
+                        <div class="small mb-2"><strong>Reporter's note:</strong> @r.Details</div>
+                    }
+
+                    <div class="reported-content">
+                        @if (r.TargetExists)
+                        {
+                            <div class="small text-muted mb-1">
+                                By <a class="author-link" href="/profile/@r.TargetAuthorId"><strong>@r.TargetAuthorName</strong></a>
+                            </div>
+                            <div>@r.TargetContent</div>
+                        }
+                        else
+                        {
+                            <em class="text-muted">This content has been deleted.</em>
+                        }
+                    </div>
+
+                    @if (r.Status != "Open")
+                    {
+                        <div class="small text-muted mt-2">
+                            @(r.Status == "Dismissed" ? "Dismissed" : "Action taken"):
+                            @r.Resolution
+                            @(r.ResolvedAt is null ? "" : $"({When(r.ResolvedAt.Value)})")
+                        </div>
+                    }
+
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        @if (r.Status == "Open")
+                        {
+                            @if (r.TargetExists && !r.TargetHidden)
+                            {
+                                <button class="btn btn-outline-secondary btn-sm" disabled="@(busyId == r.Id)"
+                                        @onclick="() => HideAsync(r)">Hide</button>
+                            }
+                            <button class="btn btn-outline-secondary btn-sm" disabled="@(busyId == r.Id)"
+                                    @onclick="() => DismissAsync(r)">Dismiss</button>
+                        }
+                        else if (r.TargetExists && r.TargetHidden)
+                        {
+                            <button class="btn btn-outline-primary btn-sm" disabled="@(busyId == r.Id)"
+                                    @onclick="() => RestoreAsync(r)">Restore</button>
+                        }
+
+                        @if (r.TargetExists)
+                        {
+                            @if (confirmDeleteId == r.Id)
+                            {
+                                <button class="btn btn-danger btn-sm" disabled="@(busyId == r.Id)"
+                                        @onclick="() => DeleteAsync(r)">Confirm delete</button>
+                                <button class="btn btn-soft btn-sm" @onclick="() => confirmDeleteId = null">Cancel</button>
+                            }
+                            else
+                            {
+                                <button class="btn btn-outline-danger btn-sm" disabled="@(busyId == r.Id)"
+                                        @onclick="() => confirmDeleteId = r.Id">Delete permanently</button>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="text-muted small">@reports.Total report@(reports.Total == 1 ? "" : "s") · page @(page) of @TotalPages</span>
+            <div class="d-flex gap-2">
+                <button class="btn btn-soft btn-sm" disabled="@(page <= 1)" @onclick="() => GoToPageAsync(page - 1)">Previous</button>
+                <button class="btn btn-soft btn-sm" disabled="@(page >= TotalPages)" @onclick="() => GoToPageAsync(page + 1)">Next</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private const int PageSize = 8;
+
+    private PagedResult<ReportDto>? reports;
+    private bool openOnly = true;
+    private int page = 1;
+    private string? message;
+    private string? error;
+    private Guid? busyId;
+    private Guid? confirmDeleteId;
+
+    private static string When(DateTime utc)
+        => utc.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
+
+    private int TotalPages => reports is null ? 1 : Math.Max(1, (int)Math.Ceiling(reports.Total / (double)PageSize));
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.IsAdmin)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            reports = await Api.GetReportsAsync(openOnly, page, PageSize);
+            if (reports is not null && reports.Items.Count == 0 && page > 1)
+            {
+                page = Math.Max(1, TotalPages);          // the last page became empty after an action
+                reports = await Api.GetReportsAsync(openOnly, page, PageSize);
+            }
+            error = null;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
+        {
+            error = "You need administrator rights to view this page.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running (and is the database migration applied)?";
+        }
+    }
+
+    private async Task SwitchAsync(bool open)
+    {
+        if (open == openOnly) return;
+        openOnly = open;
+        page = 1;
+        message = null;
+        confirmDeleteId = null;
+        reports = null;
+        await LoadAsync();
+    }
+
+    private async Task GoToPageAsync(int target)
+    {
+        page = Math.Clamp(target, 1, TotalPages);
+        await LoadAsync();
+    }
+
+    private Task HideAsync(ReportDto r) => ResolveAsync(r, "hide", "Content hidden. The author was notified.");
+    private Task DismissAsync(ReportDto r) => ResolveAsync(r, "dismiss", "Report dismissed.");
+    private Task RestoreAsync(ReportDto r) => ResolveAsync(r, "restore", "Content restored. The author was notified.");
+    private Task DeleteAsync(ReportDto r) => ResolveAsync(r, "delete", "Content deleted. The author was notified.");
+
+    private async Task ResolveAsync(ReportDto report, string action, string successMessage)
+    {
+        busyId = report.Id;
+        message = null;
+        error = null;
+        try
+        {
+            var problem = await Api.ResolveReportAsync(report.Id, action);
+            if (problem is null)
+            {
+                message = successMessage;
+                await LoadAsync();
+            }
+            else
+            {
+                error = problem;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busyId = null;
+            confirmDeleteId = null;
+        }
+    }
+}

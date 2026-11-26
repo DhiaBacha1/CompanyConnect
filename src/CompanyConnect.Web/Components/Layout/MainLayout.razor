@@ -3,6 +3,7 @@
 @inject AuthTokenStore AuthTokenStore
 @inject NotificationsApiClient NotificationsApi
 @inject NavigationManager Navigation
+@inject AuthApiClient AuthApi
 
 @code {
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -20,6 +21,13 @@
             NotificationsApi.UnreadCountChanged += OnUnreadCountChanged;
             await RefreshUnreadCountAsync();
         }
+    }
+
+    private async Task LogoutAsync()
+    {
+        await AuthApi.LogoutAsync();
+        // forceLoad starts a brand-new session: no leftover state, no leftover live connection.
+        Navigation.NavigateTo("/login", forceLoad: true);
     }
 
     private bool IsPublicPage()
@@ -63,17 +71,25 @@
             <div class="d-flex align-items-center gap-2">
                 @if (AuthTokenStore.IsAuthenticated)
                 {
-                    <span class="text-muted small">Hello, @(AuthTokenStore.DisplayName ?? "there")</span>
+                    <a class="d-flex align-items-center gap-2 author-link" href="/profile">
+                        <Avatar UserId="@(AuthTokenStore.UserId ?? Guid.Empty)" Name="@AuthTokenStore.DisplayName" Class="avatar-sm" />
+                        <span class="small">@(AuthTokenStore.DisplayName ?? "there")</span>
+                    </a>
                 }
                 <a class="btn btn-soft btn-sm" href="/notifications">Notifications</a>
                 <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
+                @if (AuthTokenStore.IsAuthenticated)
+                {
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="LogoutAsync">Log out</button>
+                }
             </div>
         </div>
     </header>
 
     <div class="app-body">
         <aside class="app-sidebar">
-            <NavMenu UnreadNotifications="@unreadCount" IsAdmin="@AuthTokenStore.IsAdmin" />
+            <NavMenu UnreadNotifications="@unreadCount" IsAdmin="@AuthTokenStore.IsAdmin"
+                     IsAuthenticated="@AuthTokenStore.IsAuthenticated" OnLogout="LogoutAsync" />
         </aside>
 
         <main class="app-main">

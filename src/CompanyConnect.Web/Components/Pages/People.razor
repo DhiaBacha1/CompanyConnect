@@ -1,0 +1,114 @@
+﻿@page "/people"
+@using CompanyConnect.Web
+@inject CommunityApiClient Api
+
+<PageTitle>People</PageTitle>
+
+<div class="page-heading">
+    <h1>People</h1>
+    <p>Find colleagues by name, job title or department.</p>
+</div>
+
+<div class="d-flex gap-2 mb-3">
+    <input class="form-control" placeholder="Search people..." value="@search"
+           @oninput="e => search = e.Value?.ToString() ?? string.Empty" @onkeydown="OnKey" />
+    <button class="btn btn-primary" @onclick="SearchAsync">Search</button>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger">@error</p>
+}
+
+@if (people is null)
+{
+    <div class="social-card empty-state">Loading people...</div>
+}
+else if (people.Items.Count == 0)
+{
+    <div class="social-card empty-state">No one matches your search.</div>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        @foreach (var person in people.Items)
+        {
+            <div class="col-md-6 col-xl-4" @key="person.Id">
+                <div class="social-card h-100">
+                    <div class="social-card-body d-flex align-items-center gap-3">
+                        <Avatar UserId="@person.Id" Name="@person.DisplayName" />
+                        <div style="min-width:0">
+                            <a class="author-link" href="/profile/@person.Id"><strong>@person.DisplayName</strong></a>
+                            <div class="text-muted small">
+                                @(string.IsNullOrWhiteSpace(person.JobTitle) && string.IsNullOrWhiteSpace(person.Department)
+                                    ? "—"
+                                    : string.Join(" · ", new[] { person.JobTitle, person.Department }.Where(s => !string.IsNullOrWhiteSpace(s))))
+                            </div>
+                            <div class="text-muted small text-truncate">@person.Email</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="text-muted small">@people.Total @(people.Total == 1 ? "person" : "people") · page @(page) of @TotalPages</span>
+        <div class="d-flex gap-2">
+            <button class="btn btn-soft btn-sm" disabled="@(page <= 1)" @onclick="() => GoToPageAsync(page - 1)">Previous</button>
+            <button class="btn btn-soft btn-sm" disabled="@(page >= TotalPages)" @onclick="() => GoToPageAsync(page + 1)">Next</button>
+        </div>
+    </div>
+}
+
+@code {
+    private const int PageSize = 12;
+
+    private PagedResult<PersonDto>? people;
+    private string search = "";
+    private string appliedSearch = "";
+    private int page = 1;
+    private string? error;
+
+    private int TotalPages => people is null ? 1 : Math.Max(1, (int)Math.Ceiling(people.Total / (double)PageSize));
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            people = await Api.SearchPeopleAsync(appliedSearch, page, PageSize);
+            error = null;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+            people ??= new PagedResult<PersonDto>([], 0, 1, PageSize);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+            people ??= new PagedResult<PersonDto>([], 0, 1, PageSize);
+        }
+    }
+
+    private async Task SearchAsync()
+    {
+        appliedSearch = search.Trim();
+        page = 1;
+        await LoadAsync();
+    }
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await SearchAsync();
+    }
+
+    private async Task GoToPageAsync(int target)
+    {
+        page = Math.Clamp(target, 1, TotalPages);
+        await LoadAsync();
+    }
+}

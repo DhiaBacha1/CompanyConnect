@@ -3,6 +3,8 @@
 @code {
     [Parameter] public int UnreadNotifications { get; set; }
     [Parameter] public bool IsAdmin { get; set; }
+    [Parameter] public bool IsAuthenticated { get; set; }
+[Parameter] public EventCallback OnLogout { get; set; }
 
 }
 
@@ -10,6 +12,7 @@
     <span class="nav-section-label">Explore</span>
     <NavLink class="nav-link" href="feed"><span class="nav-icon">▣</span>Feed</NavLink>
     <NavLink class="nav-link" href="groups"><span class="nav-icon">◎</span>Groups</NavLink>
+    <NavLink class="nav-link" href="people"><span class="nav-icon">☺</span>People</NavLink>
     <NavLink class="nav-link" href="invitations"><span class="nav-icon">✉</span>Invitations</NavLink>
     <NavLink class="nav-link" href="notifications">
         <span class="nav-icon">♢</span>Notifications
@@ -21,11 +24,18 @@
     <NavLink class="nav-link" href="profile"><span class="nav-icon">◉</span>My profile</NavLink>
     @if (IsAdmin)
     {
-        <span class="nav-section-label">Admin</span>
-        <NavLink class="nav-link" href="admin"><span class="nav-icon">⚙</span>Admin Panel</NavLink>
+        <NavLink class="nav-link" href="admin" Match="NavLinkMatch.All"><span class="nav-icon">▤</span>Dashboard</NavLink>
+<NavLink class="nav-link" href="admin/reports"><span class="nav-icon">⚑</span>Moderation</NavLink>
     }
     <span class="nav-section-label">Account</span>
+    @if (IsAuthenticated)
+{
+    <button type="button" class="nav-link" @onclick="OnLogout"><span class="nav-icon">⏻</span>Log out</button>
+}
+else
+{
     <NavLink class="nav-link" href="login"><span class="nav-icon">↪</span>Login</NavLink>
     <NavLink class="nav-link" href="register"><span class="nav-icon">＋</span>Register</NavLink>
+}
 </nav>
 

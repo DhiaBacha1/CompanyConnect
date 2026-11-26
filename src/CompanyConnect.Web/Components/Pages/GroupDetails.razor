@@ -33,30 +33,7 @@ else
             <p class="card-text" style="white-space: pre-wrap">@group.Description</p>
             <p>Members: @group.MemberCount</p>
 
-            @if (group.IsOwner)
-            {
-                <div class="input-group mb-3">
-                    <input class="form-control" type="email" placeholder="User email to invite"
-                           @bind="inviteEmail" @bind:event="oninput" />
-                    <button class="btn btn-outline-primary" @onclick="InviteAsync"
-                            disabled="@(inviting || string.IsNullOrWhiteSpace(inviteEmail))">
-                        Invite
-                    </button>
-                </div>
-            }
-
-            @if (members is not null)
-            {
-                <details>
-                    <summary>View members</summary>
-                    <ul class="mt-2">
-                        @foreach (var member in members)
-                        {
-                            <li>@member.DisplayName (@member.Email)</li>
-                        }
-                    </ul>
-                </details>
-            }
+           
 
             @if (group.IsMember)
             {
@@ -72,6 +49,7 @@ else
             {
                 <p class="text-muted">This private group requires an invitation.</p>
             }
+            <GroupMembersPanel Group="@group" OnChanged="ReloadGroupAsync" />
         </div>
     </div>
 
@@ -110,10 +88,10 @@ else
                         <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
 <div class="author-meta">
     <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
-                            <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")</span>
-                        </div>
+<span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")@(post.EditedAt is null ? "" : " · edited")</span>                        </div>
                     </div>
                     <p class="post-content">@post.Content</p>
+                    <ContentActions @key="post.Id" TargetType="Post" TargetId="@post.Id" AuthorId="@post.AuthorId" Content="@post.Content" OnChanged="LoadPostsAsync" />
                     <button class="action-button @(IsLiked(post.Id) ? "is-active" : "")"
                             @onclick="() => ToggleLikeAsync(post.Id)"
                             disabled="@liking.Contains(post.Id)">
@@ -126,7 +104,9 @@ else
                         {
                             <div class="border-top pt-2 mt-3">
                                 <strong>@comment.AuthorName</strong>
-                                <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")</small>
+                                <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")@(comment.EditedAt is null ? "" : " · edited")</small>
+<div style="white-space: pre-wrap">@comment.Content</div>
+<ContentActions @key="comment.Id" TargetType="Comment" TargetId="@comment.Id" PostId="@post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="LoadPostsAsync" />
                                 <div style="white-space: pre-wrap">@comment.Content</div>
                             </div>
                         }
@@ -159,9 +139,6 @@ else
     private string? error;
     private bool loading = true;
     private bool joining;
-    private bool inviting;
-    private string inviteEmail = "";
-    private List<GroupMemberDto>? members;
     private bool publishing;
     private string newContent = "";
     private List<PostDto>? posts;
@@ -171,58 +148,56 @@ else
     private readonly HashSet<Guid> commenting = [];
     private readonly HashSet<Guid> liking = [];
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+  
+
+    private Guid loadedGroupId;
+
+// Runs when the page opens, and again if the URL changes to another group.
+protected override async Task OnParametersSetAsync()
+{
+    if (loadedGroupId == GroupId) return;
+    loadedGroupId = GroupId;
+    await LoadAsync();
+}
+
+private async Task LoadAsync()
+{
+    loading = true;
+    error = null;
+    group = null;
+    posts = null;
+
+    try
     {
-        if (!firstRender || !AuthTokenStore.IsAuthenticated) return;
-
-        loading = true;
-        error = null;
-        group = null;
-
-        try
-        {
-            group = await Api.GetGroupAsync(GroupId);
-            members = await Api.GetMembersAsync(GroupId);
-            await LoadPostsAsync();
-        }
-
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-        {
-            error = "Your session has expired. Please sign in again.";
-        }
-        catch (HttpRequestException)
-        {
-            error = "The group could not be found or the API is unavailable.";
-        }
-        finally
-        {
-            loading = false;
-        }
+        group = await Api.GetGroupAsync(GroupId);
+        await LoadPostsAsync();
     }
-
-    private async Task InviteAsync()
+    catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
     {
-        inviting = true;
-        error = null;
-        try
-        {
-            error = await Api.InviteAsync(GroupId, inviteEmail);
-            if (error is null)
-                inviteEmail = "";
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-        {
-            error = "Your session has expired. Please sign in again.";
-        }
-        catch (HttpRequestException)
-        {
-            error = "Cannot reach the API. Is it running?";
-        }
-        finally
-        {
-            inviting = false;
-        }
+        error = "Your session has expired. Please sign in again.";
     }
+    catch (HttpRequestException)
+    {
+        error = "The group could not be found or the API is unavailable.";
+    }
+    finally
+    {
+        loading = false;
+    }
+}
+
+// Called by the members panel after a removal, so the member count stays correct.
+private async Task ReloadGroupAsync()
+{
+    try
+    {
+        group = await Api.GetGroupAsync(GroupId);
+    }
+    catch (HttpRequestException)
+    {
+        // keep showing what we already have
+    }
+}
 
     private async Task LoadPostsAsync()
     {

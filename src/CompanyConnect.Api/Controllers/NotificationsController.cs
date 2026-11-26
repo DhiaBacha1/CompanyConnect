@@ -1,6 +1,8 @@
 using CompanyConnect.Application.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CompanyConnect.Application.Community;
+
 
 namespace CompanyConnect.Api.Controllers;
 
@@ -10,8 +12,16 @@ namespace CompanyConnect.Api.Controllers;
 public class NotificationsController(
     GetNotificationsHandler get,
     CountUnreadNotificationsHandler countUnread,
-    MarkNotificationReadHandler markRead) : ControllerBase
+    MarkNotificationReadHandler markRead,
+    ICommunityService community) : ControllerBase
 {
+    [HttpPost("read-all")]
+    public async Task<IActionResult> MarkAllRead(CancellationToken ct)
+    {
+        await community.MarkAllNotificationsReadAsync(ct);
+        return NoContent();
+    }
+
     [HttpGet]
     public Task<IReadOnlyList<NotificationDto>> Get(CancellationToken ct = default)
         => get.HandleAsync(ct);

@@ -40,6 +40,14 @@ else
         <button class="btn btn-outline-primary btn-sm" @onclick="ExportCsvAsync">Export daily data (CSV)</button>
     </div>
 
+    @if (openReports > 0)
+    {
+        <div class="report-banner mb-3">
+            <span>⚠ <strong>@openReports</strong> report@(openReports == 1 ? "" : "s") waiting for review.</span>
+            <a class="btn btn-sm btn-primary" href="/admin/reports">Review reports</a>
+        </div>
+    }
+
     @* ---- Engagement ---- *@
     <div class="row g-3 mb-3">
         <div class="col-6 col-lg-3"><StatCard Title="Active today" Value="@overview.ActiveToday" Hint="logins, posts, comments or likes" /></div>
@@ -185,12 +193,22 @@ else
                                     {
                                         <span class="badge bg-secondary">Employee</span>
                                     }
+                                        @if (u.IsDeactivated)
+                                        {
+                                            <span class="badge bg-danger ms-1">Deactivated</span>
+                                        }
                                 </td>
                                 <td class="text-end">
                                     <button class="btn btn-outline-secondary btn-sm"
                                             disabled="@(busyUserId == u.Id)" @onclick="() => ToggleAdminAsync(u)">
                                         @(u.IsAdmin ? "Remove admin" : "Make admin")
                                     </button>
+                                        <button class="btn btn-outline-danger btn-sm ms-1"
+                                                disabled="@(busyUserId == u.Id || (u.IsAdmin && !u.IsDeactivated))"
+                                                title="@(u.IsAdmin ? "Remove the administrator role first" : "")"
+                                                @onclick="() => ToggleActiveAsync(u)">
+                                            @(u.IsDeactivated ? "Reactivate" : "Deactivate")
+                                        </button>
                                 </td>
                             </tr>
                         }
@@ -236,12 +254,29 @@ else
 
     private int TotalPages => people is null ? 1 : Math.Max(1, (int)Math.Ceiling(people.Total / (double)PageSize));
 
+    private int openReports;
+
     protected override async Task OnInitializedAsync()
     {
         if (!Auth.IsAdmin) return;
         await LoadOverviewAsync();
         if (error is null)
+        {
             await LoadPeopleAsync();
+            await LoadOpenReportsAsync();
+        }
+    }
+
+    private async Task LoadOpenReportsAsync()
+    {
+        try
+        {
+            openReports = await Api.GetOpenReportCountAsync();
+        }
+        catch (HttpRequestException)
+        {
+            openReports = 0;   // the banner is optional: never break the dashboard for it
+        }
     }
 
     private async Task LoadOverviewAsync()
@@ -371,6 +406,36 @@ else
             {
                 roleMessage = $"{user.DisplayName} is now {(user.IsAdmin ? "an employee" : "an administrator")}. " +
                               "The change applies the next time they sign in.";
+                await LoadPeopleAsync();
+            }
+            else
+            {
+                peopleError = problem;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            peopleError = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busyUserId = null;
+        }
+    }
+
+    private async Task ToggleActiveAsync(AdminUserDto user)
+    {
+        busyUserId = user.Id;
+        roleMessage = null;
+        peopleError = null;
+        try
+        {
+            var problem = await Api.SetActiveAsync(user.Id, user.IsDeactivated);
+            if (problem is null)
+            {
+                roleMessage = user.IsDeactivated
+                    ? $"{user.DisplayName} can sign in again."
+                    : $"{user.DisplayName} has been deactivated and is signed out immediately.";
                 await LoadPeopleAsync();
             }
             else
