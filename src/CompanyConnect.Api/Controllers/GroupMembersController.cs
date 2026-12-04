@@ -1,6 +1,7 @@
 ﻿using CompanyConnect.Application.Community;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CompanyConnect.Application.Groups;
 
 namespace CompanyConnect.Api.Controllers;
 
@@ -61,4 +62,37 @@ public class GroupMembersController(ICommunityService community) : ControllerBas
             return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
         }
     }
+
+    public record UpdateGroupRequest(string Name, string Description, bool IsPublic);
+
+    [HttpPut]
+    public async Task<ActionResult<GroupDto>> Update(
+    Guid groupId, UpdateGroupRequest request, CancellationToken ct)
+    {
+        try
+        {
+            return Ok(await community.UpdateGroupAsync(
+                groupId, request.Name, request.Description, request.IsPublic, ct));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
+
+    [HttpDelete]
+    public Task<IActionResult> DeleteGroup(Guid groupId, CancellationToken ct)
+        => RunAsync(() => community.DeleteGroupAsync(groupId, ct));
+
+    [HttpPost("members/{userId:guid}/make-owner")]
+    public Task<IActionResult> MakeOwner(Guid groupId, Guid userId, CancellationToken ct)
+        => RunAsync(() => community.TransferOwnershipAsync(groupId, userId, ct));
 }

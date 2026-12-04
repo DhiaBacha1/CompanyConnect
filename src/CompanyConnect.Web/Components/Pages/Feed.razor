@@ -19,9 +19,9 @@
                 <div class="text-muted small">Share an update with your colleagues</div>
             </div>
         </div>
-        <textarea class="form-control" rows="3" maxlength="2000"
-                  placeholder="What's on your mind?"
-                  @bind="newContent" @bind:event="oninput"></textarea>
+        <MentionInput @bind-Value="newContent" Rows="3" MaxLength="2000"
+                      Placeholder="What's on your mind? Mention people with @@name and add #topics" />
+        <ImagePicker @ref="picker" />
         <div class="d-flex justify-content-between align-items-center mt-3">
             <span class="text-muted small">Visible to your CompanyConnect community</span>
             <button class="btn btn-primary" @onclick="PublishAsync"
@@ -36,6 +36,18 @@
     </div>
 </div>
 
+@* Trending sits outside the if/else chain below, otherwise it breaks the "else" *@
+@if (trending.Count > 0)
+{
+    <div class="trending-bar mb-3">
+        <span class="text-muted small">🔥 Trending</span>
+        @foreach (var t in trending)
+        {
+            <a class="hashtag-chip" href="/tag/@t.Tag">#@t.Tag <span class="count">@t.Count</span></a>
+        }
+    </div>
+}
+
 @if (posts is null)
 {
     <p>Loading...</p>
@@ -48,7 +60,7 @@ else
 {
     @foreach (var post in posts)
     {
-        <div class="social-card post-card">
+        <div class="social-card post-card" @key="post.Id">
             <div class="social-card-body">
                 <div class="post-header">
                     <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
@@ -57,36 +69,34 @@ else
                         <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · CompanyConnect@(post.EditedAt is null ? "" : " · edited")</span>
                     </div>
                 </div>
-                <p class="post-content">@post.Content</p>
+
+                <p class="post-content"><RichText Text="@post.Content" Mentions="@MentionsOf(post.Id)" /></p>
+                <PostImages ImageIds="@ImagesOf(post.Id)" />
+
                 <ContentActions @key="post.Id" TargetType="Post" TargetId="@post.Id" AuthorId="@post.AuthorId" Content="@post.Content" OnChanged="LoadAsync" />
-                <div class="post-actions">
-                    <button class="action-button @(IsLiked(post.Id) ? "is-active" : "")"
-                            @onclick="() => ToggleLikeAsync(post.Id)"
-                            disabled="@liking.Contains(post.Id)">
-                        @(IsLiked(post.Id) ? "♥" : "♡") Like · @GetLikeCount(post.Id)
-                    </button>
+
+                <ReactionBar PostId="@post.Id" Counts="@CountsOf(post.Id)" MyReaction="@MineOf(post.Id)" OnReacted="OnReacted">
                     <button class="action-button" @onclick="() => FocusComment(post.Id)">♡ Comment</button>
-                </div>
+                </ReactionBar>
+
                 @if (comments.TryGetValue(post.Id, out var postComments))
                 {
                     @foreach (var comment in postComments)
                     {
                         <div class="comment-row">
-                            <a class="author-link" href="/profile/@comment.AuthorId"><Avatar UserId="@comment.AuthorId" Name="@comment.AuthorName" Class="avatar-sm" /></a>                            <div class="comment-bubble">
+                            <a class="author-link" href="/profile/@comment.AuthorId"><Avatar UserId="@comment.AuthorId" Name="@comment.AuthorName" Class="avatar-sm" /></a>
+                            <div class="comment-bubble">
                                 <strong>@comment.AuthorName</strong>
-                                <div>@comment.Content</div>
-                                <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g") · @if (comment.EditedAt is not null)
-                                {
-                                    <text>edited</text>
-                                }</small>
+                                <div><RichText Text="@comment.Content" Mentions="@CommentMentionsOf(post.Id, comment.Id)" /></div>
+                                <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g")@(comment.EditedAt is null ? "" : " · edited")</small>
                                 <ContentActions @key="comment.Id" TargetType="Comment" TargetId="@comment.Id" PostId="@post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="LoadAsync" />
                             </div>
                         </div>
                     }
                 }
+
                 <div class="input-group comment-input">
-                    <input class="form-control" maxlength="2000" placeholder="Write a comment..."
-                           @bind="commentDrafts[post.Id]" @bind:event="oninput" />
+                    <MentionInput @bind-Value="commentDrafts[post.Id]" Multiline="false" MaxLength="2000" Placeholder="Write a comment..." />
                     <button class="btn btn-outline-secondary" @onclick="() => CommentAsync(post.Id)"
                             disabled="@(commenting.Contains(post.Id) || !HasComment(post.Id))">
                         Comment
@@ -107,6 +117,75 @@ else
     private readonly Dictionary<Guid, ReactionSummaryDto> reactions = [];
     private readonly HashSet<Guid> commenting = [];
     private readonly HashSet<Guid> liking = [];
+    private ImagePicker? picker;
+    private Dictionary<Guid, PostExtrasDto> extras = [];
+    private List<TagCountDto> trending = [];
+
+    private IReadOnlyList<ReactionCountDto> CountsOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.Reactions ?? [] : [];
+
+    private string? MineOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.MyReaction : null;
+
+    private IReadOnlyList<Guid> ImagesOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.ImageIds ?? [] : [];
+
+    private IReadOnlyList<MentionDto> MentionsOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.Mentions ?? [] : [];
+
+    private IReadOnlyList<MentionDto> CommentMentionsOf(Guid postId, Guid commentId)
+        => extras.TryGetValue(postId, out var e)
+            ? (e.CommentMentions ?? [])
+                .Where(m => m.CommentId == commentId)
+                .Select(m => new MentionDto(m.UserId, m.Label))
+                .ToList()
+            : [];
+
+    // After a new comment, reload that post's extras so its mentions are highlighted.
+    private async Task RefreshExtrasAsync(Guid postId)
+    {
+        try
+        {
+            foreach (var (id, value) in await Api.GetExtrasAsync([postId]))
+                extras[id] = value;
+        }
+        catch (HttpRequestException)
+        {
+            // the comment is there, just without highlighting
+        }
+    }
+
+    private async Task LoadTrendingAsync()
+    {
+        try
+        {
+            trending = await Api.GetTrendingTagsAsync() ?? [];
+        }
+        catch (HttpRequestException)
+        {
+            trending = [];
+        }
+    }
+
+    // The reaction bar tells us the new counts: we just store them.
+    private void OnReacted(ReactionResultDto result)
+    {
+        extras[result.PostId] = extras.TryGetValue(result.PostId, out var current)
+            ? current with { Reactions = result.Reactions, MyReaction = result.MyReaction }
+            : new PostExtrasDto(result.PostId, result.Reactions, result.MyReaction, []);
+    }
+
+    private async Task<Dictionary<Guid, PostExtrasDto>> LoadExtrasAsync(IEnumerable<PostDto> list)
+    {
+        try
+        {
+            return await Api.GetExtrasAsync(list.Select(p => p.Id));
+        }
+        catch (HttpRequestException)
+        {
+            return [];   // the posts still show, just without reactions or photos
+        }
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -121,12 +200,14 @@ else
     {
         try
         {
-            posts = await Api.GetFeedAsync();
+            posts = await Api.GetFeedAsync() ?? [];
             foreach (var post in posts)
             {
-                comments[post.Id] = await Api.GetCommentsAsync(post.Id);
+                comments[post.Id] = await Api.GetCommentsAsync(post.Id) ?? [];
                 commentDrafts[post.Id] = "";
             }
+            extras = await LoadExtrasAsync(posts);
+            await LoadTrendingAsync();
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
@@ -166,7 +247,8 @@ else
             if (error is null)
             {
                 commentDrafts[postId] = "";
-                comments[postId] = await Api.GetCommentsAsync(postId);
+                comments[postId] = await Api.GetCommentsAsync(postId) ?? [];
+                await RefreshExtrasAsync(postId);
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
@@ -219,11 +301,12 @@ else
         error = null;
         try
         {
-            error = await Api.CreatePostAsync(newContent);
+            error = await Api.ComposeAsync(newContent, null, picker?.Images ?? []);
             if (error is null)
             {
                 newContent = "";
                 await LoadAsync();
+                picker?.Clear();
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)

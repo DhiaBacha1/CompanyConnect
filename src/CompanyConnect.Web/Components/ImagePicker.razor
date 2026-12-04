@@ -1,0 +1,129 @@
+﻿<div class="image-picker mt-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <label class="btn btn-soft btn-sm mb-0 @(CanAdd ? "" : "picker-disabled")">
+            📷 @(reading ? "Reading..." : "Add photos")
+            <InputFile @key="inputKey" OnChange="OnFilesAsync" class="d-none" multiple
+                       accept="image/png,image/jpeg,image/webp,image/gif" disabled="@(!CanAdd)" />
+        </label>
+        <span class="text-muted small">Up to @MaxImages photos, 5 MB each</span>
+    </div>
+
+    @if (message is not null)
+    {
+        <div class="text-danger small mt-1">@message</div>
+    }
+
+    @if (items.Count > 0)
+    {
+        <div class="picker-previews">
+            @foreach (var item in items)
+            {
+                <div class="picker-item" @key="item.Id" title="@item.Upload.FileName">
+                    @if (item.Preview.Length > 0)
+                    {
+                        <img src="@item.Preview" alt="" />
+                    }
+                    else
+                    {
+                        <span>🖼</span>
+                    }
+                    <button type="button" class="picker-remove" title="Remove" @onclick="() => Remove(item)">×</button>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    public const int MaxImages = 4;
+    private const long MaxBytes = 5 * 1024 * 1024;
+
+    private sealed record Item(Guid Id, ImageUpload Upload, string Preview);
+
+    private readonly List<Item> items = [];
+    private int inputKey;
+    private bool reading;
+    private string? message;
+
+    private bool CanAdd => !reading && items.Count < MaxImages;
+
+    // The page reads these when the user clicks Publish...
+    public IReadOnlyList<ImageUpload> Images => items.Select(i => i.Upload).ToList();
+
+    // ...and calls this once the post is published.
+    public void Clear()
+    {
+        items.Clear();
+        message = null;
+        StateHasChanged();
+    }
+
+    private void Remove(Item item)
+    {
+        items.Remove(item);
+        message = null;
+    }
+
+    private async Task OnFilesAsync(InputFileChangeEventArgs e)
+    {
+        message = null;
+        reading = true;
+        try
+        {
+            var room = MaxImages - items.Count;
+            var selected = e.GetMultipleFiles(20);
+            if (selected.Count > room)
+                message = $"A post can have at most {MaxImages} photos: the extra ones were ignored.";
+
+            foreach (var file in selected.Take(room))
+            {
+                if (!file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    message = $"“{file.Name}” is not an image.";
+                    continue;
+                }
+                if (file.Size > MaxBytes)
+                {
+                    message = $"“{file.Name}” is larger than 5 MB.";
+                    continue;
+                }
+
+                // Read everything now, then reset the file input: the picker keeps the bytes in memory.
+                using var buffer = new MemoryStream();
+                await using (var stream = file.OpenReadStream(MaxBytes))
+                    await stream.CopyToAsync(buffer);
+
+                items.Add(new Item(
+                    Guid.NewGuid(),
+                    new ImageUpload(file.Name, file.ContentType, buffer.ToArray()),
+                    await PreviewAsync(file)));
+            }
+        }
+        catch (IOException)
+        {
+            message = "Could not read one of the photos.";
+        }
+        finally
+        {
+            reading = false;
+            inputKey++;   // lets the user pick the same file again later
+        }
+    }
+
+    // A small thumbnail, made by the browser, so the page never ships full-size images back to the screen.
+    private static async Task<string> PreviewAsync(IBrowserFile file)
+    {
+        try
+        {
+            var small = await file.RequestImageFileAsync("image/png", 200, 200);
+            using var buffer = new MemoryStream();
+            await using var stream = small.OpenReadStream(2 * 1024 * 1024);
+            await stream.CopyToAsync(buffer);
+            return $"data:image/png;base64,{Convert.ToBase64String(buffer.ToArray())}";
+        }
+        catch (Exception)
+        {
+            return "";
+        }
+    }
+}

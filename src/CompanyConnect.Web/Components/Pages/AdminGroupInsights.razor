@@ -1,0 +1,24 @@
+﻿@page "/admin/groups/{GroupId:guid}"
+@inject AuthTokenStore Auth
+
+<PageTitle>Group statistics</PageTitle>
+
+<p><a class="text-muted" href="/admin/groups">&larr; Back to the groups</a></p>
+
+<div class="page-heading">
+    <h1>Group statistics</h1>
+    <p>Detailed activity, members and invitations of one group.</p>
+</div>
+
+@if (!Auth.IsAdmin)
+{
+    <div class="social-card empty-state text-danger">You need administrator rights to view this page.</div>
+}
+else
+{
+    <GroupInsightsPanel GroupId="@GroupId" ShowTitle="true" />
+}
+
+@code {
+    [Parameter] public Guid GroupId { get; set; }
+}

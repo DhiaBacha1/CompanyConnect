@@ -3,6 +3,8 @@ using CompanyConnect.Application.Community;
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using CompanyConnect.Application.Groups;
+
 
 namespace CompanyConnect.Infrastructure;
 
@@ -87,6 +89,15 @@ public sealed class CommunityService(AppDbContext db, ICurrentUser currentUser) 
                 m => m.GroupId == groupId && m.UserId == userId, ct)
             ?? throw new KeyNotFoundException("This person is not a member of the group.");
 
+        // Keep a trace of the departure: the group statistics need it.
+        db.GroupDepartures.Add(new GroupDeparture
+        {
+            GroupId = groupId,
+            UserId = userId,
+            MemberSince = membership.JoinedAt,
+            LeftAt = DateTime.UtcNow,
+            Reason = GroupDepartureReason.Removed
+        });
         db.GroupMembers.Remove(membership);
         await db.SaveChangesAsync(ct);
     }
@@ -102,6 +113,15 @@ public sealed class CommunityService(AppDbContext db, ICurrentUser currentUser) 
                 m => m.GroupId == groupId && m.UserId == userId, ct)
             ?? throw new KeyNotFoundException("You are not a member of this group.");
 
+        // Keep a trace of the departure: the group statistics need it.
+        db.GroupDepartures.Add(new GroupDeparture
+        {
+            GroupId = groupId,
+            UserId = userId,
+            MemberSince = membership.JoinedAt,
+            LeftAt = DateTime.UtcNow,
+            Reason = GroupDepartureReason.Left
+        });
         db.GroupMembers.Remove(membership);
         await db.SaveChangesAsync(ct);
     }
@@ -132,5 +152,103 @@ public sealed class CommunityService(AppDbContext db, ICurrentUser currentUser) 
 
         if (ownerId != currentUser.UserId)
             throw new UnauthorizedAccessException("Only the group owner can do this.");
+    }
+
+    // =====================================================================
+    //  Group settings
+    // =====================================================================
+
+    public async Task<GroupDto> UpdateGroupAsync(
+        Guid groupId, string name, string description, bool isPublic, CancellationToken ct = default)
+    {
+        await EnsureOwnerAsync(groupId, ct);
+
+        var cleanName = name?.Trim();
+        var cleanDescription = description?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(cleanName))
+            throw new ArgumentException("Group name cannot be empty.");
+        if (cleanName.Length > CreateGroupHandler.MaxNameLength)
+            throw new ArgumentException($"Group name cannot exceed {CreateGroupHandler.MaxNameLength} characters.");
+        if (cleanDescription.Length > CreateGroupHandler.MaxDescriptionLength)
+            throw new ArgumentException($"Group description cannot exceed {CreateGroupHandler.MaxDescriptionLength} characters.");
+        if (await db.Groups.AnyAsync(g => g.Id != groupId && g.Name == cleanName, ct))
+            throw new ArgumentException("A group with this name already exists.");
+
+        var group = await db.Groups.FirstAsync(g => g.Id == groupId, ct);
+        group.Name = cleanName;
+        group.Description = cleanDescription;
+        group.IsPublic = isPublic;
+        await db.SaveChangesAsync(ct);
+
+        var userId = currentUser.UserId;
+        return await db.Groups.AsNoTracking()
+            .Where(g => g.Id == groupId)
+            .Select(g => new GroupDto(
+                g.Id,
+                g.Name,
+                g.Description,
+                g.IsPublic,
+                g.OwnerId,
+                g.Owner!.DisplayName,
+                db.GroupMembers.Count(m => m.GroupId == g.Id),
+                db.GroupMembers.Any(m => m.GroupId == g.Id && m.UserId == userId),
+                g.OwnerId == userId))
+            .SingleAsync(ct);
+    }
+
+    // Permanently deletes a group and everything that belongs to it, in one transaction.
+    public async Task DeleteGroupAsync(Guid groupId, CancellationToken ct = default)
+    {
+        await EnsureOwnerAsync(groupId, ct);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+
+        var postIds = await db.Posts.Where(p => p.GroupId == groupId)
+            .Select(p => p.Id).ToListAsync(ct);
+
+        if (postIds.Count > 0)
+        {
+            var commentIds = await db.Comments.Where(c => postIds.Contains(c.PostId))
+                .Select(c => c.Id).ToListAsync(ct);
+
+            // Open reports about this content no longer need a moderator.
+            await db.ContentReports
+                .Where(r => r.Status == ReportStatus.Open &&
+                    ((r.TargetType == ReportTargetType.Post && postIds.Contains(r.TargetId)) ||
+                     (r.TargetType == ReportTargetType.Comment && commentIds.Contains(r.TargetId))))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(r => r.Status, ReportStatus.ActionTaken)
+                    .SetProperty(r => r.Resolution, "The group was deleted.")
+                    .SetProperty(r => r.ResolvedAt, (DateTime?)DateTime.UtcNow), ct);
+
+            await db.Reactions.Where(r => postIds.Contains(r.PostId)).ExecuteDeleteAsync(ct);
+            await db.Comments.Where(c => postIds.Contains(c.PostId)).ExecuteDeleteAsync(ct);
+            await db.Posts.Where(p => p.GroupId == groupId).ExecuteDeleteAsync(ct);
+        }
+
+        await db.GroupInvitations.Where(i => i.GroupId == groupId).ExecuteDeleteAsync(ct);
+        await db.GroupMembers.Where(m => m.GroupId == groupId).ExecuteDeleteAsync(ct);
+
+        // Notifications that pointed to the group (invitations...) would lead nowhere.
+        var link = $"/groups/{groupId}";
+        await db.Notifications.Where(n => n.Link == link).ExecuteDeleteAsync(ct);
+
+        await db.Groups.Where(g => g.Id == groupId).ExecuteDeleteAsync(ct);
+
+        await transaction.CommitAsync(ct);
+    }
+
+    public async Task TransferOwnershipAsync(Guid groupId, Guid newOwnerId, CancellationToken ct = default)
+    {
+        await EnsureOwnerAsync(groupId, ct);
+
+        if (newOwnerId == currentUser.UserId)
+            throw new ArgumentException("You already own this group.");
+        if (!await db.GroupMembers.AnyAsync(m => m.GroupId == groupId && m.UserId == newOwnerId, ct))
+            throw new ArgumentException("The new owner must already be a member of the group.");
+
+        var group = await db.Groups.FirstAsync(g => g.Id == groupId, ct);
+        group.OwnerId = newOwnerId;
+        await db.SaveChangesAsync(ct);
     }
 }

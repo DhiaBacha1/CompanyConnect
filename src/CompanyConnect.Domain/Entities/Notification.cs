@@ -8,7 +8,8 @@ public enum NotificationType
     GroupInvitation,
     Comment,
     Reaction,
-    Moderation
+    Moderation,
+    Mention
 }
 
 public class Notification

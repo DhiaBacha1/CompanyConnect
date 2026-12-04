@@ -5,14 +5,26 @@ namespace CompanyConnect.Web;
 
 internal static class HttpJsonExtensions
 {
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);
+
     public static async Task<T?> ReadFromJsonOrDefaultAsync<T>(
         this HttpContent content,
         CancellationToken cancellationToken = default)
     {
         var json = await content.ReadAsStringAsync(cancellationToken);
-        return string.IsNullOrWhiteSpace(json)
-            ? default
-            : JsonSerializer.Deserialize<T>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        if (string.IsNullOrWhiteSpace(json))
+            return default;
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(json, Options);
+        }
+        catch (JsonException)
+        {
+            // Not JSON (for example the plain-text page of an unhandled server error):
+            // callers then show their own friendly fallback message.
+            return default;
+        }
     }
 
     public static async Task<T?> GetFromJsonOrDefaultAsync<T>(

@@ -1,3 +1,4 @@
+
 @page "/groups"
 @using CompanyConnect.Web
 @inject GroupsApiClient Api
@@ -12,79 +13,162 @@
     </div>
 </div>
 
+<!-- Create Group -->
 <div class="social-card mb-4">
     <div class="social-card-body">
         <h5 class="card-title">Create a community</h5>
-        <p class="text-muted small">Bring people together around a shared topic.</p>
+        <p class="text-muted small">
+            Bring people together around a shared topic.
+        </p>
+
         <div class="mb-2">
-            <input class="form-control" maxlength="100" placeholder="Group name"
-                   @bind="newName" @bind:event="oninput" />
+            <input class="form-control"
+                   maxlength="100"
+                   placeholder="Group name"
+                   @bind="newName"
+                   @bind:event="oninput" />
         </div>
+
         <div class="mb-2">
-            <textarea class="form-control" maxlength="1000" rows="3"
-                      placeholder="Description" @bind="newDescription"
+            <textarea class="form-control"
+                      maxlength="1000"
+                      rows="3"
+                      placeholder="Description"
+                      @bind="newDescription"
                       @bind:event="oninput"></textarea>
         </div>
+
         <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="publicGroup" @bind="newIsPublic" />
-            <label class="form-check-label" for="publicGroup">Public group</label>
+            <input class="form-check-input"
+                   type="checkbox"
+                   id="publicGroup"
+                   @bind="newIsPublic" />
+            <label class="form-check-label" for="publicGroup">
+                Public group
+            </label>
         </div>
-        <button class="btn btn-primary" @onclick="CreateAsync"
+
+        <button class="btn btn-primary"
+                @onclick="CreateAsync"
                 disabled="@(creating || string.IsNullOrWhiteSpace(newName))">
             @(creating ? "Creating..." : "Create group")
         </button>
     </div>
 </div>
 
+<!-- Search and Filters -->
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <input class="form-control"
+           style="max-width:320px"
+           placeholder="Search groups..."
+           value="@filter"
+           @oninput="e => filter = e.Value?.ToString() ?? string.Empty" />
+
+    <div class="d-flex gap-2">
+        <button class="btn btn-sm @(scope == "all" ? "btn-primary" : "btn-soft")"
+                @onclick='() => scope = "all"'>
+            All
+        </button>
+
+        <button class="btn btn-sm @(scope == "mine" ? "btn-primary" : "btn-soft")"
+                @onclick='() => scope = "mine"'>
+            My groups
+        </button>
+
+        <button class="btn btn-sm @(scope == "discover" ? "btn-primary" : "btn-soft")"
+                @onclick='() => scope = "discover"'>
+            Discover
+        </button>
+    </div>
+</div>
+
+<!-- Error Message -->
 @if (error is not null)
 {
     <p class="text-danger">@error</p>
 }
 
+<!-- Groups List -->
 @if (groups is null)
 {
     <p>Loading...</p>
 }
 else if (groups.Count == 0)
 {
-    <div class="social-card empty-state">No groups yet. Create the first community.</div>
+    <div class="social-card empty-state">
+        No groups yet. Create the first community.
+    </div>
+}
+else if (!Filtered.Any())
+{
+    <div class="social-card empty-state">
+        No group matches your search.
+    </div>
 }
 else
 {
     <div class="row">
-        @foreach (var group in groups)
+        @foreach (var group in Filtered)
         {
             <div class="col-md-6 col-xl-4 mb-4">
                 <div class="social-card group-card">
+
                     <div class="group-cover"></div>
+
                     <div class="social-card-body">
-                        <div class="group-avatar mb-2">@group.Name[..1].ToUpperInvariant()</div>
+
+                        <!-- Group Avatar -->
+                        <div class="group-avatar mb-2">
+                            @(string.IsNullOrWhiteSpace(group.Name)
+                                ? "?"
+                                : group.Name[..1].ToUpperInvariant())
+                        </div>
+
+                        <!-- Group Name and Privacy -->
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <h5 class="card-title mb-1">
-                                <a href="@($"/groups/{group.Id}")">@group.Name</a>
+                                <a href="@($"/groups/{group.Id}")">
+                                    @group.Name
+                                </a>
                             </h5>
+
                             <span class="badge @(group.IsPublic ? "badge-public" : "badge-private")">
                                 @(group.IsPublic ? "Public" : "Private")
                             </span>
                         </div>
-                        <p class="card-text text-muted mt-2">@group.Description</p>
-                        <p class="text-muted small mb-3">@group.MemberCount members · Hosted by @group.OwnerName</p>
+
+                        <!-- Description -->
+                        <p class="card-text text-muted mt-2">
+                            @group.Description
+                        </p>
+
+                        <!-- Members and Owner -->
+                        <p class="text-muted small mb-3">
+                            @group.MemberCount members · Hosted by @group.OwnerName
+                        </p>
+
+                        <!-- Membership Actions -->
                         @if (group.IsMember)
                         {
-                            <span class="text-success fw-semibold">✓ You are a member</span>
+                            <span class="text-success fw-semibold">
+                                ✓ You are @(group.IsOwner ? "the owner" : "a member")
+                            </span>
                         }
                         else if (group.IsPublic)
                         {
                             <button class="btn btn-outline-primary btn-sm"
                                     @onclick="() => JoinAsync(group.Id)"
                                     disabled="@joining.Contains(group.Id)">
-                                Join group
+                                @(joining.Contains(group.Id) ? "Joining..." : "Join group")
                             </button>
                         }
                         else
                         {
-                            <span class="text-muted">Invitation required</span>
+                            <span class="text-muted">
+                                Invitation required
+                            </span>
                         }
+
                     </div>
                 </div>
             </div>
@@ -94,13 +178,36 @@ else
 
 @code {
     private List<GroupDto>? groups;
+
     private string newName = "";
     private string newDescription = "";
+
     private bool newIsPublic = true;
     private bool creating;
+
     private string? error;
+
     private readonly HashSet<Guid> joining = [];
 
+    private string filter = "";
+    private string scope = "all"; // all | mine | discover
+
+    // Filter groups according to selected scope and search text
+    private IEnumerable<GroupDto> Filtered =>
+        (groups ?? [])
+            .Where(g => scope switch
+            {
+                "mine" => g.IsMember,
+                "discover" => !g.IsMember && g.IsPublic,
+                _ => true
+            })
+            .Where(g =>
+                string.IsNullOrWhiteSpace(filter)
+                || (g.Name?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (g.Description?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
+            );
+
+    // Load groups after first render
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (firstRender && AuthTokenStore.IsAuthenticated)
@@ -110,13 +217,15 @@ else
         }
     }
 
+    // Retrieve groups from API
     private async Task LoadAsync()
     {
         try
         {
             groups = await Api.GetGroupsAsync();
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
             error = "Your session has expired. Please sign in again.";
         }
@@ -127,6 +236,7 @@ else
         }
     }
 
+    // Create a new group
     private async Task CreateAsync()
     {
         if (!AuthTokenStore.IsAuthenticated)
@@ -137,13 +247,21 @@ else
 
         creating = true;
         error = null;
+
         try
         {
-            var result = await Api.CreateGroupAsync(newName, newDescription, newIsPublic);
+            var result = await Api.CreateGroupAsync(
+                newName,
+                newDescription,
+                newIsPublic
+            );
+
             if (result.Error is null)
             {
                 newName = "";
                 newDescription = "";
+                newIsPublic = true;
+
                 await LoadAsync();
             }
             else
@@ -151,7 +269,8 @@ else
                 error = result.Error;
             }
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
             error = "Your session has expired. Please sign in again.";
         }
@@ -165,19 +284,27 @@ else
         }
     }
 
+    // Join an existing public group
     private async Task JoinAsync(Guid groupId)
     {
         joining.Add(groupId);
         error = null;
+
         try
         {
             var result = await Api.JoinGroupAsync(groupId);
+
             if (result.Error is null)
+            {
                 await LoadAsync();
+            }
             else
+            {
                 error = result.Error;
+            }
         }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
             error = "Your session has expired. Please sign in again.";
         }

@@ -1,0 +1,243 @@
+﻿@page "/admin/groups"
+@using System.Globalization
+@using CompanyConnect.Web
+@inject InsightsApiClient Api
+@inject AuthTokenStore Auth
+
+<PageTitle>Groups overview</PageTitle>
+
+<div class="page-heading">
+    <h1>Groups</h1>
+    <p>How alive each group is, and which ones need attention.</p>
+</div>
+
+@if (!Auth.IsAdmin)
+{
+    <div class="social-card empty-state text-danger">You need administrator rights to view this page.</div>
+}
+else if (error is not null)
+{
+    <div class="social-card empty-state text-danger">@error</div>
+}
+else if (data is null)
+{
+    <div class="social-card empty-state">Loading groups...</div>
+}
+else
+{
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="d-flex gap-2">
+            @foreach (var period in periods)
+            {
+                <button class="btn btn-sm @(days == period ? "btn-primary" : "btn-soft")"
+                        disabled="@refreshing" @onclick="() => ChangePeriodAsync(period)">
+                    Last @period days
+                </button>
+            }
+        </div>
+        <a class="btn btn-soft btn-sm" href="/admin">← Back to dashboard</a>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg">
+            <StatCard Title="Groups" Value="@data.TotalGroups"
+                      Hint="@($"{data.PublicGroups} public · {data.PrivateGroups} private")" />
+        </div>
+        <div class="col-6 col-lg">
+            <StatCard Title="Active" Value="@data.ActiveGroups" Hint="a good share of members take part" />
+        </div>
+        <div class="col-6 col-lg">
+            <StatCard Title="Quiet" Value="@data.QuietGroups" Hint="fewer than 1 member in 5 takes part" />
+        </div>
+        <div class="col-6 col-lg">
+            <StatCard Title="Dormant" Value="@data.DormantGroups" Hint="@($"no activity in {days} days")" />
+        </div>
+        <div class="col-6 col-lg">
+            <StatCard Title="With open reports" Value="@data.GroupsWithReports" Hint="to review in Moderation" />
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        @foreach (var (key, label) in Filters)
+        {
+            <button class="btn btn-sm @(filter == key ? "btn-primary" : "btn-soft")" @onclick="() => filter = key">@label</button>
+        }
+        <input class="form-control form-control-sm ms-lg-auto" style="max-width:240px"
+               placeholder="Search a group or an owner..." @bind="search" @bind:event="oninput" />
+        <select class="form-select form-select-sm" style="max-width:190px" @bind="sort">
+            <option value="activity">Most active first</option>
+            <option value="members">Most members first</option>
+            <option value="last">Latest activity first</option>
+            <option value="newest">Newest first</option>
+        </select>
+    </div>
+
+        var rows = Rows.Take(100).ToList();
+
+    @if (rows.Count == 0)
+    {
+        <div class="social-card empty-state">No group matches these filters.</div>
+    }
+    else
+    {
+        <div class="social-card">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle admin-table mb-0">
+                    <thead>
+                        <tr>
+                            <th>Group</th><th>Owner</th>
+                            <th class="text-end">Members</th><th class="text-end">Active</th>
+                            <th class="text-end">Posts</th><th class="text-end">Comments</th><th class="text-end">Reactions</th>
+                            <th>Last activity</th><th>Health</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in rows)
+                        {
+                            <tr @key="g.Id">
+                                <td>
+                                    <a href="/admin/groups/@g.Id"><strong>@g.Name</strong></a>
+                                    <span class="badge @(g.IsPublic ? "badge-public" : "badge-private") ms-1">@(g.IsPublic ? "Public" : "Private")</span>
+                                    @if (g.OpenReports > 0)
+                                    {
+                                        <span class="badge bg-danger ms-1" title="Open reports">⚑ @g.OpenReports</span>
+                                    }
+                                </td>
+                                <td>@g.OwnerName</td>
+                                <td class="text-end">
+                                    @g.Members
+                                    @if (g.NewMembers > 0)
+                                    {
+                                        <small class="text-success">+@g.NewMembers</small>
+                                    }
+                                </td>
+                                <td class="text-end">@g.ActiveMembers <small class="text-muted">(@Pct(g.ActiveMembers, g.Members)%)</small></td>
+                                <td class="text-end">@g.Posts</td>
+                                <td class="text-end">@g.Comments</td>
+                                <td class="text-end">@g.Reactions</td>
+                                <td>@When(g.LastActivityAt)</td>
+                                <td><span class="badge @HealthClass(g.Health)">@g.Health</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @if (Rows.Count() > rows.Count)
+        {
+            <p class="text-muted small mt-2">Showing the first @rows.Count groups. Refine the search to see the others.</p>
+        }
+    }
+
+    <p class="text-muted small mt-3">
+        Figures cover the selected period (UTC days). Click a group to open its detailed statistics.
+    </p>
+}
+
+@code {
+    private static readonly int[] periods = [7, 30, 90];
+    private static readonly (string Key, string Label)[] Filters =
+    [
+        ("all", "All"), ("active", "Active"), ("quiet", "Quiet"), ("dormant", "Dormant"), ("reported", "With reports")
+    ];
+
+    private AdminGroupsOverviewDto? data;
+    private string? error;
+    private int days = 30;
+    private bool refreshing;
+    private string filter = "all";
+    private string search = "";
+    private string sort = "activity";
+
+    private IEnumerable<AdminGroupRowDto> Rows
+    {
+        get
+        {
+            var rows = data!.Groups.Where(g => filter switch
+            {
+                "active" => g.Health == "Active",
+                "quiet" => g.Health == "Quiet",
+                "dormant" => g.Health == "Dormant",
+                "reported" => g.OpenReports > 0,
+                _ => true
+            });
+
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                var term = search.Trim();
+                rows = rows.Where(g =>
+                    g.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                    g.OwnerName.Contains(term, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return sort switch
+            {
+                "members" => rows.OrderByDescending(g => g.Members).ThenBy(g => g.Name),
+                "last" => rows.OrderByDescending(g => g.LastActivityAt ?? DateTime.MinValue),
+                "newest" => rows.OrderByDescending(g => g.CreatedAt),
+                _ => rows   // the server already sorts by activity
+            };
+        }
+    }
+
+    private static int Pct(int part, int whole) => whole == 0 ? 0 : (int)Math.Round(100.0 * part / whole);
+
+    private static string HealthClass(string health) => health switch
+    {
+        "Active" => "bg-success",
+        "Quiet" => "bg-warning text-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string When(DateTime? utc)
+    {
+        if (utc is null) return "Never";
+        var age = (DateTime.UtcNow.Date - utc.Value.Date).Days;
+        return age switch
+        {
+            <= 0 => "Today",
+            1 => "Yesterday",
+            < 30 => $"{age} days ago",
+            _ => utc.Value.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)
+        };
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.IsAdmin)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        refreshing = true;
+        try
+        {
+            data = await Api.GetAdminGroupsAsync(days);
+            error = data is null ? "The overview returned no data." : null;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
+        {
+            error = "You need administrator rights to view this page.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running (and is the database migration applied)?";
+        }
+        finally
+        {
+            refreshing = false;
+        }
+    }
+
+    private async Task ChangePeriodAsync(int period)
+    {
+        if (period == days) return;
+        days = period;
+        await LoadAsync();
+    }
+}

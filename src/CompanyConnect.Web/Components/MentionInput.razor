@@ -1,0 +1,108 @@
+﻿@using System.Text.RegularExpressions
+@inject CommunityApiClient Community
+
+<div class="mention-input">
+    @if (Multiline)
+    {
+        <textarea class="@CssClass" rows="@Rows" maxlength="@MaxLength" placeholder="@Placeholder"
+                  value="@Value" @oninput="OnInputAsync"></textarea>
+    }
+    else
+    {
+        <input class="@CssClass" maxlength="@MaxLength" placeholder="@Placeholder"
+               value="@Value" @oninput="OnInputAsync" />
+    }
+
+    @if (suggestions.Count > 0)
+    {
+        <div class="mention-list">
+            @foreach (var person in suggestions)
+            {
+                <button type="button" class="mention-option" @key="person.Id" @onclick="() => PickAsync(person)">
+                    <Avatar UserId="@person.Id" Name="@person.DisplayName" Class="avatar-sm" />
+                    <span class="mention-option-text">
+                        <strong>@person.DisplayName</strong>
+                        <small class="text-muted">@Subtitle(person)</small>
+                    </span>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    // An "@" at the start of a word, followed by up to 4 words, at the END of the text.
+    private static readonly Regex QueryPattern =
+        new(@"(?:^|[\s(])@(?<q>[\p{L}\p{N}_.'\-]+(?: [\p{L}\p{N}_.'\-]*){0,3})$", RegexOptions.Compiled);
+
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter] public bool Multiline { get; set; } = true;
+    [Parameter] public int Rows { get; set; } = 3;
+    [Parameter] public int MaxLength { get; set; } = 2000;
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string CssClass { get; set; } = "form-control";
+
+    private List<PersonDto> suggestions = [];
+    private CancellationTokenSource? debounce;
+
+    private static string Subtitle(PersonDto person)
+    {
+        var parts = new[] { person.JobTitle, person.Department }.Where(s => !string.IsNullOrWhiteSpace(s));
+        var text = string.Join(" · ", parts);
+        return text.Length > 0 ? text : person.Email;
+    }
+
+    private static string? CurrentQuery(string text)
+    {
+        var match = QueryPattern.Match(text);
+        if (!match.Success) return null;
+        var query = match.Groups["q"].Value.TrimEnd();
+        return query.Length >= 2 ? query : null;
+    }
+
+    private async Task OnInputAsync(ChangeEventArgs e)
+    {
+        Value = e.Value?.ToString() ?? "";
+        await ValueChanged.InvokeAsync(Value);
+
+        debounce?.Cancel();
+        var query = CurrentQuery(Value);
+        if (query is null)
+        {
+            suggestions = [];
+            return;
+        }
+
+        debounce = new CancellationTokenSource();
+        var token = debounce.Token;
+        try
+        {
+            await Task.Delay(250, token);
+            var page = await Community.SearchPeopleAsync(query, 1, 5, token);
+            if (!token.IsCancellationRequested)
+                suggestions = page?.Items ?? [];
+        }
+        catch (OperationCanceledException)
+        {
+            // the user kept typing: a newer search replaces this one
+        }
+        catch (HttpRequestException)
+        {
+            suggestions = [];
+        }
+    }
+
+    // Replaces "@par" (at the end of the text) with "@Full Name ".
+    private async Task PickAsync(PersonDto person)
+    {
+        var match = QueryPattern.Match(Value);
+        if (match.Success)
+        {
+            var at = match.Groups["q"].Index - 1;   // position of the '@'
+            Value = Value[..at] + "@" + person.DisplayName + " ";
+            await ValueChanged.InvokeAsync(Value);
+        }
+        suggestions = [];
+    }
+}

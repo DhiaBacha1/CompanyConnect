@@ -18,8 +18,7 @@
     @if (mode == Mode.Edit)
     {
         <div class="action-panel">
-            <textarea class="form-control form-control-sm" rows="3" maxlength="2000"
-                      @bind="editText" @bind:event="oninput"></textarea>
+            <MentionInput @bind-Value="editText" Rows="3" MaxLength="2000" CssClass="form-control form-control-sm" />
             <div class="d-flex gap-2 mt-2">
                 <button type="button" class="btn btn-primary btn-sm" @onclick="SaveEditAsync"
                         disabled="@(busy || string.IsNullOrWhiteSpace(editText))">

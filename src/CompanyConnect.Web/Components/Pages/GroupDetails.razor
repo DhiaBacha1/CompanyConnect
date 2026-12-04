@@ -18,110 +18,187 @@ else if (group is null)
 }
 else
 {
+    @* ---------- Compact header ---------- *@
     <div class="social-card">
-        <div class="social-card-body">
-            <div class="d-flex justify-content-between align-items-start">
-                <div>
-                    <h1 class="card-title mb-1">@group.Name</h1>
-                    <p class="text-muted">Created by @group.OwnerName</p>
+        <div class="social-card-body py-3">
+            <div class="d-flex justify-content-between align-items-start gap-3">
+                <div style="min-width:0">
+                    <h1 class="h3 mb-1">@group.Name</h1>
+                    <p class="text-muted small mb-1">
+                        Created by @group.OwnerName · @group.MemberCount @(group.MemberCount == 1 ? "member" : "members")
+                    </p>
+                    @if (!string.IsNullOrWhiteSpace(group.Description))
+                    {
+                        <p class="text-muted mb-0 text-truncate">@group.Description</p>
+                    }
                 </div>
-                <span class="badge @(group.IsPublic ? "badge-public" : "badge-private")">
-                    @(group.IsPublic ? "Public" : "Private")
-                </span>
+                <div class="d-flex flex-column align-items-end gap-2 flex-shrink-0">
+                    <span class="badge @(group.IsPublic ? "badge-public" : "badge-private")">
+                        @(group.IsPublic ? "Public" : "Private")
+                    </span>
+                    @if (!group.IsMember && group.IsPublic)
+                    {
+                        <button class="btn btn-primary btn-sm" @onclick="JoinAsync" disabled="@joining">Join group</button>
+                    }
+                </div>
             </div>
-
-            <p class="card-text" style="white-space: pre-wrap">@group.Description</p>
-            <p>Members: @group.MemberCount</p>
-
-           
-
-            @if (group.IsMember)
+            @if (!group.IsMember && !group.IsPublic)
             {
-                <p class="text-success">You are a member of this group.</p>
+                <p class="text-muted small mb-0 mt-2">This private group requires an invitation.</p>
             }
-            else if (group.IsPublic)
-            {
-                <button class="btn btn-primary" @onclick="JoinAsync" disabled="@joining">
-                    Join group
-                </button>
-            }
-            else
-            {
-                <p class="text-muted">This private group requires an invitation.</p>
-            }
-            <GroupMembersPanel Group="@group" OnChanged="ReloadGroupAsync" />
         </div>
     </div>
 
-    @if (group.IsMember)
+    @* ---------- Buttons: always visible, each one opens its section ---------- *@
+    <div class="group-tabs">
+        @if (CanSeeContent)
+        {
+            <button class="group-tab @Active("posts")" @onclick='() => Open("posts")'>Posts</button>
+        }
+        <button class="group-tab @Active("details")" @onclick='() => Open("details")'>Details</button>
+        @if (CanSeeContent)
+        {
+            <button class="group-tab @Active("members")" @onclick='() => Open("members")'>
+                Members <span class="group-tab-count">@group.MemberCount</span>
+            </button>
+        }
+        @if (group.IsOwner)
+        {
+            <button class="group-tab @Active("insights")" @onclick='() => Open("insights")'>Insights</button>
+            <button class="group-tab @Active("invite")" @onclick='() => Open("invite")'>Invite</button>
+            <button class="group-tab @Active("settings")" @onclick='() => Open("settings")'>Settings</button>
+        }
+    </div>
+
+    @* ---------- The open section ---------- *@
+    @if (section == "details")
     {
-        <div class="social-card mt-4">
+        <div class="social-card">
             <div class="social-card-body">
-                <h2 class="h5">Publish in this group</h2>
-                <textarea class="form-control mb-2" rows="3" maxlength="2000"
-                          placeholder="Share something with the group..."
-                          @bind="newContent" @bind:event="oninput"></textarea>
-                <button class="btn btn-primary" @onclick="PublishAsync"
-                        disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
-                    Publish
-                </button>
+                <h2 class="h6">About this group</h2>
+                <p style="white-space: pre-wrap">@(string.IsNullOrWhiteSpace(group.Description) ? "No description yet." : group.Description)</p>
+
+                <div class="d-flex justify-content-between border-top py-2">
+                    <span class="text-muted">Created by</span>
+                    <a class="author-link" href="/profile/@group.OwnerId">@group.OwnerName</a>
+                </div>
+                <div class="d-flex justify-content-between border-top py-2">
+                    <span class="text-muted">Visibility</span>
+                    <span>@(group.IsPublic ? "Public: anyone can find and join it" : "Private: by invitation only")</span>
+                </div>
+                <div class="d-flex justify-content-between border-top py-2">
+                    <span class="text-muted">Members</span>
+                    <span>@group.MemberCount</span>
+                </div>
+                <div class="d-flex justify-content-between border-top py-2">
+                    <span class="text-muted">Your role</span>
+                    <span>@(group.IsOwner ? "Owner" : group.IsMember ? "Member" : "Not a member")</span>
+                </div>
             </div>
         </div>
     }
+    else if (section == "members")
+    {
+        <div class="social-card">
+            <div class="social-card-body">
+                <GroupMembersPanel Section="members" Group="@group" OnChanged="ReloadGroupAsync" />
+            </div>
+        </div>
+    }
+    else if (section == "invite" && group.IsOwner)
+    {
+        <div class="social-card">
+            <div class="social-card-body">
+                <GroupMembersPanel Section="invite" Group="@group" OnChanged="ReloadGroupAsync" />
+            </div>
+        </div>
 
-    <h2 class="h4 mt-4">Group posts</h2>
-    @if (posts is null)
-    {
-        <p>Loading posts...</p>
     }
-    else if (posts.Count == 0)
+    else if (section == "insights" && group.IsOwner)
     {
-        <p>No posts in this group yet.</p>
+        <GroupInsightsPanel GroupId="@group.Id" />
     }
-    else
+    else if (section == "settings" && group.IsOwner)
     {
-        @foreach (var post in posts)
+        <div class="social-card">
+            <div class="social-card-body">
+                <GroupSettingsPanel Group="@group" OnChanged="ReloadGroupAsync" />
+            </div>
+        </div>
+    }
+    else if (CanSeeContent)
+    {
+        @if (group.IsMember)
         {
-            <div class="social-card post-card">
+            <div class="social-card mb-3">
                 <div class="social-card-body">
-                    <div class="post-header">
-                        <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
-<div class="author-meta">
-    <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
-<span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")@(post.EditedAt is null ? "" : " · edited")</span>                        </div>
-                    </div>
-                    <p class="post-content">@post.Content</p>
-                    <ContentActions @key="post.Id" TargetType="Post" TargetId="@post.Id" AuthorId="@post.AuthorId" Content="@post.Content" OnChanged="LoadPostsAsync" />
-                    <button class="action-button @(IsLiked(post.Id) ? "is-active" : "")"
-                            @onclick="() => ToggleLikeAsync(post.Id)"
-                            disabled="@liking.Contains(post.Id)">
-                        @(IsLiked(post.Id) ? "♥" : "♡") Like · @GetLikeCount(post.Id)
+                    <h2 class="h5">Publish in this group</h2>
+                    <MentionInput @bind-Value="newContent" Rows="3" MaxLength="2000" CssClass="form-control mb-2"
+              Placeholder="Share something with the group. Mention people with @@name and add #topics" />
+                    <ImagePicker @ref="picker" />
+                    <button class="btn btn-primary mt-2" @onclick="PublishAsync"
+                            disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
+                        Publish
                     </button>
-
-                    @if (comments.TryGetValue(post.Id, out var postComments))
-                    {
-                        @foreach (var comment in postComments)
-                        {
-                            <div class="border-top pt-2 mt-3">
-                                <strong>@comment.AuthorName</strong>
-                                <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")@(comment.EditedAt is null ? "" : " · edited")</small>
-<div style="white-space: pre-wrap">@comment.Content</div>
-<ContentActions @key="comment.Id" TargetType="Comment" TargetId="@comment.Id" PostId="@post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="LoadPostsAsync" />
-                                <div style="white-space: pre-wrap">@comment.Content</div>
-                            </div>
-                        }
-                    }
-
-                    <div class="input-group mt-3">
-                        <input class="form-control" maxlength="2000" placeholder="Write a comment..."
-                               @bind="commentDrafts[post.Id]" @bind:event="oninput" />
-                        <button class="btn btn-outline-secondary" @onclick="() => CommentAsync(post.Id)"
-                                disabled="@(commenting.Contains(post.Id) || !HasComment(post.Id))">
-                            Comment
-                        </button>
-                    </div>
                 </div>
             </div>
+        }
+
+        @if (posts is null)
+        {
+            <p>Loading posts...</p>
+        }
+        else if (posts.Count == 0)
+        {
+            <p>No posts in this group yet.</p>
+        }
+        else
+        {
+            @foreach (var post in posts)
+            {
+                <div class="social-card post-card" @key="post.Id">
+                    <div class="social-card-body">
+                        <div class="post-header">
+                            <a class="author-link" href="/profile/@post.AuthorId">
+                                <Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" />
+                            </a>
+                            <div class="author-meta">
+                                <a class="author-link" href="/profile/@post.AuthorId">
+                                    <span class="author-name">@post.AuthorName</span>
+                                </a>
+                                <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")@(post.EditedAt is null ? "" : " · edited")</span>
+                            </div>
+                        </div>
+
+                        <p class="post-content"><RichText Text="@post.Content" Mentions="@MentionsOf(post.Id)" /></p>
+                        <PostImages ImageIds="@ImagesOf(post.Id)" />
+                        <ContentActions @key="post.Id" TargetType="Post" TargetId="@post.Id" AuthorId="@post.AuthorId" Content="@post.Content" OnChanged="LoadPostsAsync" />
+
+                        <ReactionBar PostId="@post.Id" Counts="@CountsOf(post.Id)" MyReaction="@MineOf(post.Id)" OnReacted="OnReacted" />
+
+                        @if (comments.TryGetValue(post.Id, out var postComments))
+                        {
+                            @foreach (var comment in postComments)
+                            {
+                                <div class="border-top pt-2 mt-3" @key="comment.Id">
+                                    <strong>@comment.AuthorName</strong>
+                                    <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")@(comment.EditedAt is null ? "" : " · edited")</small>
+                                    <div style="white-space: pre-wrap"><RichText Text="@comment.Content" Mentions="@CommentMentionsOf(post.Id, comment.Id)" /></div>
+                                    <ContentActions @key="comment.Id" TargetType="Comment" TargetId="@comment.Id" PostId="@post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="LoadPostsAsync" />
+                                </div>
+                            }
+                        }
+
+                        <div class="input-group mt-3">
+                            <MentionInput @bind-Value="commentDrafts[post.Id]" Multiline="false" MaxLength="2000" Placeholder="Write a comment..." />
+                            <button class="btn btn-outline-secondary" @onclick="() => CommentAsync(post.Id)"
+                                    disabled="@(commenting.Contains(post.Id) || !HasComment(post.Id))">
+                                Comment
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
         }
     }
 }
@@ -144,60 +221,145 @@ else
     private List<PostDto>? posts;
     private readonly Dictionary<Guid, List<CommentDto>> comments = [];
     private readonly Dictionary<Guid, string> commentDrafts = [];
-    private readonly Dictionary<Guid, ReactionSummaryDto> reactions = [];
     private readonly HashSet<Guid> commenting = [];
-    private readonly HashSet<Guid> liking = [];
 
-  
-
+    private ImagePicker? picker;
+    private Dictionary<Guid, PostExtrasDto> extras = [];
     private Guid loadedGroupId;
+    private string section = "posts";
 
-// Runs when the page opens, and again if the URL changes to another group.
-protected override async Task OnParametersSetAsync()
-{
-    if (loadedGroupId == GroupId) return;
-    loadedGroupId = GroupId;
-    await LoadAsync();
-}
+    // ---------- Tabs ----------
 
-private async Task LoadAsync()
-{
-    loading = true;
-    error = null;
-    group = null;
-    posts = null;
+    private bool CanSeeContent => group is { } g && (g.IsMember || g.IsPublic);
 
-    try
-    {
-        group = await Api.GetGroupAsync(GroupId);
-        await LoadPostsAsync();
-    }
-    catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-    {
-        error = "Your session has expired. Please sign in again.";
-    }
-    catch (HttpRequestException)
-    {
-        error = "The group could not be found or the API is unavailable.";
-    }
-    finally
-    {
-        loading = false;
-    }
-}
+    private string Active(string name) => section == name ? "is-active" : "";
 
-// Called by the members panel after a removal, so the member count stays correct.
-private async Task ReloadGroupAsync()
+    private void Open(string name) => section = name;
+private IReadOnlyList<MentionDto> MentionsOf(Guid postId)
+    => extras.TryGetValue(postId, out var e) ? e.Mentions ?? [] : [];
+
+private IReadOnlyList<MentionDto> CommentMentionsOf(Guid postId, Guid commentId)
+    => extras.TryGetValue(postId, out var e)
+        ? (e.CommentMentions ?? [])
+            .Where(m => m.CommentId == commentId)
+            .Select(m => new MentionDto(m.UserId, m.Label))
+            .ToList()
+        : [];
+
+private async Task RefreshExtrasAsync(Guid postId)
 {
     try
     {
-        group = await Api.GetGroupAsync(GroupId);
+        foreach (var (id, value) in await PostsApi.GetExtrasAsync([postId]))
+            extras[id] = value;
     }
     catch (HttpRequestException)
     {
-        // keep showing what we already have
+        // the comment is there, just without highlighting
     }
 }
+
+    // Keeps the open tab valid when the group changes or when our role changes
+    // (joined, left, ownership transferred).
+    private void EnsureSection()
+    {
+        if (group is null) return;
+
+        var canSee = group.IsMember || group.IsPublic;
+        var allowed = section switch
+        {
+            "details" => true,
+            "posts" or "members" => canSee,
+            "invite" or "settings" or "insights" => group.IsOwner,
+            _ => false
+        };
+        if (!allowed)
+            section = canSee ? "posts" : "details";
+    }
+
+    // ---------- Reactions and photos ----------
+
+    private IReadOnlyList<ReactionCountDto> CountsOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.Reactions : [];
+
+    private string? MineOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.MyReaction : null;
+
+    private IReadOnlyList<Guid> ImagesOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.ImageIds : [];
+
+    // The reaction bar tells us the new counts: we just store them.
+    private void OnReacted(ReactionResultDto result)
+    {
+        extras[result.PostId] = extras.TryGetValue(result.PostId, out var current)
+            ? current with { Reactions = result.Reactions, MyReaction = result.MyReaction }
+            : new PostExtrasDto(result.PostId, result.Reactions, result.MyReaction, []);
+    }
+
+    private async Task<Dictionary<Guid, PostExtrasDto>> LoadExtrasAsync(IEnumerable<PostDto> list)
+    {
+        try
+        {
+            return await PostsApi.GetExtrasAsync(list.Select(p => p.Id));
+        }
+        catch (HttpRequestException)
+        {
+            return [];   // the posts still show, just without reactions or photos
+        }
+    }
+
+    // ---------- Loading ----------
+
+    // Runs when the page opens, and again if the URL changes to another group.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedGroupId == GroupId) return;
+        loadedGroupId = GroupId;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        error = null;
+        group = null;
+        posts = null;
+        section = "posts";
+
+        try
+        {
+            group = await Api.GetGroupAsync(GroupId);
+            EnsureSection();
+            if (group.IsMember || group.IsPublic)
+                await LoadPostsAsync();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "The group could not be found or the API is unavailable.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    // Called by the panels after a change, so the member count, the title and our role stay correct.
+    private async Task ReloadGroupAsync()
+    {
+        try
+        {
+            group = await Api.GetGroupAsync(GroupId);
+            EnsureSection();
+        }
+        catch (HttpRequestException)
+        {
+            // keep showing what we already have
+        }
+    }
 
     private async Task LoadPostsAsync()
     {
@@ -209,6 +371,7 @@ private async Task ReloadGroupAsync()
                 comments[post.Id] = await PostsApi.GetCommentsAsync(post.Id);
                 commentDrafts[post.Id] = "";
             }
+            extras = await LoadExtrasAsync(posts);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
@@ -224,16 +387,19 @@ private async Task ReloadGroupAsync()
     private Task<List<PostDto>> GroupsApiPostsAsync()
         => Api.GetGroupPostsAsync(GroupId);
 
+    // ---------- Actions ----------
+
     private async Task PublishAsync()
     {
         publishing = true;
         error = null;
         try
         {
-            error = await Api.CreateGroupPostAsync(GroupId, newContent);
+            error = await PostsApi.ComposeAsync(newContent, GroupId, picker?.Images ?? []);
             if (error is null)
             {
                 newContent = "";
+                picker?.Clear();
                 await LoadPostsAsync();
             }
         }
@@ -254,12 +420,6 @@ private async Task ReloadGroupAsync()
     private bool HasComment(Guid postId)
         => commentDrafts.TryGetValue(postId, out var content) && !string.IsNullOrWhiteSpace(content);
 
-    private int GetLikeCount(Guid postId)
-        => reactions.TryGetValue(postId, out var reaction) ? reaction.Count : 0;
-
-    private bool IsLiked(Guid postId)
-        => reactions.TryGetValue(postId, out var reaction) && reaction.CurrentUserReacted;
-
     private async Task CommentAsync(Guid postId)
     {
         if (!commentDrafts.TryGetValue(postId, out var content)) return;
@@ -272,6 +432,7 @@ private async Task ReloadGroupAsync()
             {
                 commentDrafts[postId] = "";
                 comments[postId] = await PostsApi.GetCommentsAsync(postId);
+await RefreshExtrasAsync(postId);
             }
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
@@ -288,26 +449,6 @@ private async Task ReloadGroupAsync()
         }
     }
 
-    private async Task ToggleLikeAsync(Guid postId)
-    {
-        liking.Add(postId);
-        error = null;
-        try
-        {
-            var result = await PostsApi.ToggleLikeAsync(postId);
-            if (result is not null) reactions[postId] = result;
-            else error = "Could not update the reaction.";
-        }
-        catch (HttpRequestException)
-        {
-            error = "Cannot reach the API. Is it running?";
-        }
-        finally
-        {
-            liking.Remove(postId);
-        }
-    }
-
     private async Task JoinAsync()
     {
         joining = true;
@@ -316,9 +457,14 @@ private async Task ReloadGroupAsync()
         {
             var result = await Api.JoinGroupAsync(GroupId);
             if (result.Error is null)
+            {
                 group = result.Group;
+                EnsureSection();
+            }
             else
+            {
                 error = result.Error;
+            }
         }
         catch (HttpRequestException)
         {

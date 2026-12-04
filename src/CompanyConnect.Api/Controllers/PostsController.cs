@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CompanyConnect.Application.Moderation;
+using CompanyConnect.Application.Engagement;
 
 namespace CompanyConnect.Api.Controllers;
 
@@ -16,7 +17,10 @@ public class PostsController(
     GetFeedHandler feed,
     CreateGroupPostHandler createGroupPost,
     GetGroupFeedHandler groupFeed,
-    IModerationService moderation) : ControllerBase
+    IModerationService moderation,
+    IPostExtrasService extras,
+    IMentionService mentions,
+    ILogger<PostsController> logger) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<PostDto>> Create(CreatePostRequest req, CancellationToken ct)
@@ -106,6 +110,52 @@ public class PostsController(
         catch (KeyNotFoundException ex)
         {
             return NotFound(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
+    // One request creates a post (in the feed, or in a group) together with its photos.
+    [HttpPost("compose")]
+    [RequestSizeLimit(26_214_400)]   // 25 MB: up to 4 photos of 5 MB, plus the text
+    public async Task<ActionResult<PostDto>> Compose(
+        [FromForm] string? content,
+        [FromForm] Guid? groupId,
+        [FromForm(Name = "files")] List<IFormFile>? files,
+        CancellationToken ct)
+    {
+        try
+        {
+            var uploads = new List<UploadedImage>();
+            foreach (var file in files ?? [])
+            {
+                using var buffer = new MemoryStream();
+                await file.CopyToAsync(buffer, ct);
+                uploads.Add(new UploadedImage(buffer.ToArray(), file.FileName));
+            }
+
+            // Check the photos BEFORE creating the post.
+            extras.ValidateImages(uploads);
+
+            var dto = groupId is null
+                ? await create.HandleAsync(new CreatePostCommand(content ?? ""), ct)
+                : await createGroupPost.HandleAsync(new CreateGroupPostCommand(groupId.Value, content ?? ""), ct);
+
+            await extras.AddImagesAsync(dto.Id, uploads, ct);
+            try
+            {
+                await mentions.SyncPostAsync(dto.Id, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Could not index the mentions and hashtags of post {PostId}.", dto.Id);
+            }
+            return Ok(dto);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
         }
         catch (UnauthorizedAccessException ex)
         {

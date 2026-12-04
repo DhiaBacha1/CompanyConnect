@@ -7,6 +7,8 @@ namespace CompanyConnect.Infrastructure;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser, Microsoft.AspNetCore.Identity.IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<GroupDeparture> GroupDepartures => Set<GroupDeparture>();
+    public DbSet<PostImage> PostImages => Set<PostImage>();
     public DbSet<User> DomainUsers => Set<User>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
     public DbSet<Post> Posts => Set<Post>();
@@ -18,6 +20,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ActivityEvent> ActivityEvents => Set<ActivityEvent>();
     public DbSet<ContentReport> ContentReports => Set<ContentReport>();
+    public DbSet<PostMention> PostMentions => Set<PostMention>();
+    public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
+    public DbSet<PostTag> PostTags => Set<PostTag>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -110,6 +115,44 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .IsUnique()
                 .HasFilter("[Status] = 0");
             e.HasIndex(x => new { x.InvitedUserId, x.Status });
+        });
+
+        b.Entity<PostImage>(e =>
+        {
+            e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Data).IsRequired();
+            e.HasIndex(x => x.PostId);
+            // Deleting a post (by its author, a moderator, or with its group) deletes its photos.
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<PostMention>(e =>
+        {
+            e.Property(x => x.Label).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.PostId);
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<CommentMention>(e =>
+        {
+            e.Property(x => x.Label).HasMaxLength(100).IsRequired();
+            e.HasIndex(x => x.CommentId);
+            e.HasOne(x => x.Comment).WithMany().HasForeignKey(x => x.CommentId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PostTag>(e =>
+        {
+            e.HasKey(x => new { x.PostId, x.Tag });
+            e.Property(x => x.Tag).HasMaxLength(50).IsRequired();
+            e.HasIndex(x => x.Tag);
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<GroupDeparture>(e =>
+        {
+            e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => new { x.GroupId, x.LeftAt });
+            // Deleting a group deletes its departure log too.
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<ContentReport>(e =>

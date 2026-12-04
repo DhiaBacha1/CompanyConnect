@@ -1,0 +1,129 @@
+﻿@inject CommunityApiClient Community
+@inject NavigationManager Navigation
+
+<h2 class="h6">Group settings</h2>
+
+<div class="mb-2">
+    <label class="form-label small text-muted">Group name</label>
+    <input class="form-control" maxlength="100" @bind="name" @bind:event="oninput" />
+</div>
+<div class="mb-2">
+    <label class="form-label small text-muted">Description</label>
+    <textarea class="form-control" rows="3" maxlength="1000"
+              @bind="description" @bind:event="oninput"></textarea>
+</div>
+<div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" id="settingsPublic" @bind="isPublic" />
+    <label class="form-check-label" for="settingsPublic">
+        Public group <span class="text-muted small">(anyone can find and join it)</span>
+    </label>
+</div>
+
+<button class="btn btn-primary btn-sm" @onclick="SaveAsync"
+        disabled="@(saving || string.IsNullOrWhiteSpace(name))">
+    @(saving ? "Saving..." : "Save changes")
+</button>
+
+@if (message is not null)
+{
+    <div class="text-success small mt-2">@message</div>
+}
+@if (error is not null)
+{
+    <div class="text-danger small mt-2">@error</div>
+}
+
+<div class="danger-zone mt-4">
+    <h3 class="h6 text-danger">Delete this group</h3>
+    <p class="small text-muted mb-2">
+        This permanently deletes the group, its posts, comments, likes, members and pending invitations.
+        It cannot be undone. Type the group name (<strong>@Group.Name</strong>) to confirm.
+    </p>
+    <div class="d-flex gap-2">
+        <input class="form-control form-control-sm" placeholder="Group name"
+               @bind="deleteConfirm" @bind:event="oninput" />
+        <button class="btn btn-danger btn-sm text-nowrap" @onclick="DeleteAsync"
+                disabled="@(deleting || deleteConfirm.Trim() != Group.Name)">
+            @(deleting ? "Deleting..." : "Delete group")
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public GroupDto Group { get; set; } = default!;
+    [Parameter] public EventCallback OnChanged { get; set; }   // the page reloads the group
+
+    private string name = "";
+    private string description = "";
+    private bool isPublic;
+    private string deleteConfirm = "";
+    private bool saving;
+    private bool deleting;
+    private string? message;
+    private string? error;
+    private Guid loadedGroupId;
+
+    protected override void OnParametersSet()
+    {
+        // Fill the form once per group, so the parent's re-renders never erase what is being typed.
+        if (loadedGroupId == Group.Id) return;
+        loadedGroupId = Group.Id;
+        name = Group.Name;
+        description = Group.Description;
+        isPublic = Group.IsPublic;
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        message = null;
+        error = null;
+        try
+        {
+            var result = await Community.UpdateGroupAsync(Group.Id, name, description, isPublic);
+            if (result.Group is not null)
+            {
+                name = result.Group.Name;
+                description = result.Group.Description;
+                isPublic = result.Group.IsPublic;
+                message = "Group updated.";
+                await OnChanged.InvokeAsync();
+            }
+            else
+            {
+                error = result.Error;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        deleting = true;
+        message = null;
+        error = null;
+        try
+        {
+            var problem = await Community.DeleteGroupAsync(Group.Id);
+            if (problem is null)
+                Navigation.NavigateTo("/groups");
+            else
+                error = problem;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            deleting = false;
+        }
+    }
+}

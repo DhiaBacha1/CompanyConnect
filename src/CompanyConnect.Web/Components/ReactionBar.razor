@@ -1,0 +1,90 @@
+﻿@inject PostsApiClient Api
+
+@if (Counts.Count > 0)
+{
+    <div class="reaction-summary">
+        @foreach (var c in Counts)
+        {
+            <span class="reaction-chip @(c.Type == MyReaction ? "is-mine" : "")" title="@c.Type">@Emoji(c.Type) @c.Count</span>
+        }
+    </div>
+}
+
+<div class="post-actions">
+    <button type="button" class="action-button @(MyReaction is null ? "" : "is-active")"
+            disabled="@busy" @onclick="OnMainClick">
+        @(MyReaction is null ? "♡ Like" : $"{Emoji(MyReaction)} {MyReaction}")
+    </button>
+
+    <div class="reaction-picker-wrap">
+        <button type="button" class="action-button" disabled="@busy" @onclick="() => pickerOpen = !pickerOpen">React ▾</button>
+        @if (pickerOpen)
+        {
+            <div class="reaction-picker">
+                @foreach (var type in Types)
+                {
+                    <button type="button" class="reaction-option @(type == MyReaction ? "is-mine" : "")"
+                            title="@type" @onclick="() => ReactAsync(type)">
+                        @Emoji(type)
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    @ChildContent
+</div>
+
+@if (error is not null)
+{
+    <div class="text-danger small">@error</div>
+}
+
+@code {
+    private static readonly string[] Types = ["Like", "Love", "Celebrate", "Insightful", "Funny"];
+
+    [Parameter, EditorRequired] public Guid PostId { get; set; }
+    [Parameter] public IReadOnlyList<ReactionCountDto> Counts { get; set; } = [];
+    [Parameter] public string? MyReaction { get; set; }
+    [Parameter] public EventCallback<ReactionResultDto> OnReacted { get; set; }   // the page stores the new counts
+    [Parameter] public RenderFragment? ChildContent { get; set; }                  // e.g. the "Comment" button
+
+    private bool busy;
+    private bool pickerOpen;
+    private string? error;
+
+    private static string Emoji(string type) => type switch
+    {
+        "Love" => "❤️",
+        "Celebrate" => "👏",
+        "Insightful" => "💡",
+        "Funny" => "😂",
+        _ => "👍"
+    };
+
+    // Main button: react with "Like", or remove the reaction you already gave.
+    private Task OnMainClick() => ReactAsync(MyReaction ?? "Like");
+
+    private async Task ReactAsync(string type)
+    {
+        busy = true;
+        error = null;
+        pickerOpen = false;
+        try
+        {
+            var (result, problem) = await Api.SetReactionAsync(PostId, type);
+            if (result is not null)
+                await OnReacted.InvokeAsync(result);
+            else
+                error = problem;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

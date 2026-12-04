@@ -1,4 +1,8 @@
 ﻿// DependencyInjection.cs
+using CompanyConnect.Application.Admin;
+using CompanyConnect.Application.Community;
+using CompanyConnect.Application.Engagement;
+using CompanyConnect.Application.Moderation;
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Application.Groups;
 using CompanyConnect.Application.Notifications;
@@ -6,9 +10,7 @@ using CompanyConnect.Application.Profiles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using CompanyConnect.Application.Admin;
-using CompanyConnect.Application.Moderation;
-using CompanyConnect.Application.Community;
+using CompanyConnect.Application.Insights;
 
 
 namespace CompanyConnect.Infrastructure;
@@ -20,11 +22,11 @@ public static class DependencyInjection
         services.AddDbContext<AppDbContext>(o => o.UseSqlServer(connectionString));
         services.AddHttpContextAccessor();
         services.AddIdentityCore<ApplicationUser>(options =>
-            {
-                options.User.RequireUniqueEmail = true;
-                options.Password.RequiredLength = 6;
-            })
-            .AddRoles<IdentityRole<Guid>>()          // <-- new
+        {
+            options.User.RequireUniqueEmail = true;
+            options.Password.RequiredLength = 6;
+        })
+            .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AppDbContext>();
         services.AddScoped<IPostRepository, PostRepository>();
         services.AddScoped<ICommentRepository, CommentRepository>();
@@ -36,9 +38,12 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IProfileReader, ProfileReader>();
         services.AddScoped<IAdminService, AdminService>();
-        services.AddScoped<ICurrentUser, AuthenticatedCurrentUser>();
         services.AddScoped<IModerationService, ModerationService>();
         services.AddScoped<ICommunityService, CommunityService>();
+        services.AddScoped<IPostExtrasService, PostExtrasService>();
+        services.AddScoped<ICurrentUser, AuthenticatedCurrentUser>();
+        services.AddScoped<IMentionService, MentionService>();
+        services.AddScoped<IGroupInsightsService, GroupInsightsService>();
         return services;
     }
 }

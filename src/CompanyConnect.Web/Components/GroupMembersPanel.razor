@@ -2,7 +2,17 @@
 @inject CommunityApiClient Community
 @inject NavigationManager Navigation
 
-<div class="border-top mt-3 pt-3">
+@if (message is not null)
+{
+    <div class="text-success small mb-2">@message</div>
+}
+@if (error is not null)
+{
+    <div class="text-danger small mb-2">@error</div>
+}
+
+@if (Section == "members")
+{
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <h2 class="h6 mb-0">Members (@(members?.Count ?? Group.MemberCount))</h2>
 
@@ -23,15 +33,6 @@
         }
     </div>
 
-    @if (message is not null)
-    {
-        <div class="text-success small mb-2">@message</div>
-    }
-    @if (error is not null)
-    {
-        <div class="text-danger small mb-2">@error</div>
-    }
-
     @if (members is null)
     {
         <div class="text-muted small">Loading members...</div>
@@ -42,105 +43,111 @@
     }
     else
     {
-        @foreach (var m in members)
-        {
-            <div class="d-flex align-items-center gap-2 py-1" @key="m.UserId">
-                <Avatar UserId="@m.UserId" Name="@m.DisplayName" Class="avatar-sm" />
-                <div class="flex-grow-1">
-                    <a class="author-link" href="/profile/@m.UserId"><strong>@m.DisplayName</strong></a>
-                    @if (m.UserId == Group.OwnerId)
-                    {
-                        <span class="badge bg-primary ms-1">Owner</span>
-                    }
-                    <div class="text-muted small">@m.Email</div>
-                </div>
-                @if (Group.IsOwner && m.UserId != Group.OwnerId)
-                {
-                    @if (confirmRemoveId == m.UserId)
-                    {
-                        <button class="btn btn-danger btn-sm" disabled="@(busy)" @onclick="() => RemoveMemberAsync(m)">Confirm</button>
-                        <button class="btn btn-soft btn-sm" @onclick="() => confirmRemoveId = null">Cancel</button>
-                    }
-                    else
-                    {
-                        <button class="btn btn-outline-danger btn-sm" @onclick="() => confirmRemoveId = m.UserId">Remove</button>
-                    }
-                }
-            </div>
-        }
-    }
-
-    @if (Group.IsOwner)
-    {
-        <div class="border-top mt-3 pt-3">
-            <h3 class="h6">Invite people</h3>
-            <input class="form-control form-control-sm" placeholder="Search by name, email or department..."
-                   value="@search" @oninput="OnSearchInput" />
-
-            @if (searching)
+        <div class="group-scroll">
+            @foreach (var m in members)
             {
-                <div class="text-muted small mt-2">Searching...</div>
-            }
-            else if (searchedFor is not null && results.Count == 0)
-            {
-                <div class="text-muted small mt-2">No one found for “@searchedFor”.</div>
-            }
-
-            @foreach (var p in results)
-            {
-                <div class="d-flex align-items-center gap-2 py-2" @key="p.Id">
-                    <Avatar UserId="@p.Id" Name="@p.DisplayName" Class="avatar-sm" />
+                <div class="d-flex align-items-center gap-2 py-1" @key="m.UserId">
+                    <Avatar UserId="@m.UserId" Name="@m.DisplayName" Class="avatar-sm" />
                     <div class="flex-grow-1">
-                        <strong>@p.DisplayName</strong>
-                        <div class="text-muted small">
-                            @(string.IsNullOrWhiteSpace(p.JobTitle) && string.IsNullOrWhiteSpace(p.Department)
-                                ? p.Email
-                                : string.Join(" · ", new[] { p.JobTitle, p.Department }.Where(s => !string.IsNullOrWhiteSpace(s))))
-                        </div>
+                        <a class="author-link" href="/profile/@m.UserId"><strong>@m.DisplayName</strong></a>
+                        @if (m.UserId == Group.OwnerId)
+                        {
+                            <span class="badge bg-primary ms-1">Owner</span>
+                        }
+                        <div class="text-muted small">@m.Email</div>
                     </div>
-                    @if (IsMember(p.Id))
+                    @if (Group.IsOwner && m.UserId != Group.OwnerId)
                     {
-                        <span class="badge bg-secondary">Member</span>
-                    }
-                    else if (IsInvited(p.Id))
-                    {
-                        <span class="badge bg-info text-dark">Invited</span>
-                    }
-                    else
-                    {
-                        <button class="btn btn-primary btn-sm" disabled="@(invitingId == p.Id)"
-                                @onclick="() => InviteAsync(p)">
-                            Invite
-                        </button>
+                        @if (confirmRemoveId == m.UserId)
+                        {
+                            <button class="btn btn-danger btn-sm" disabled="@busy" @onclick="() => RemoveMemberAsync(m)">Confirm removal</button>
+                            <button class="btn btn-soft btn-sm" @onclick="() => confirmRemoveId = null">Cancel</button>
+                        }
+                        else if (confirmOwnerId == m.UserId)
+                        {
+                            <button class="btn btn-primary btn-sm" disabled="@busy" @onclick="() => TransferAsync(m)">Confirm new owner</button>
+                            <button class="btn btn-soft btn-sm" @onclick="() => confirmOwnerId = null">Cancel</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-outline-secondary btn-sm"
+                                    @onclick="() => { confirmOwnerId = m.UserId; confirmRemoveId = null; }">Make owner</button>
+                            <button class="btn btn-outline-danger btn-sm"
+                                    @onclick="() => { confirmRemoveId = m.UserId; confirmOwnerId = null; }">Remove</button>
+                        }
                     }
                 </div>
-            }
-
-            @if (pending.Count > 0)
-            {
-                <h3 class="h6 mt-3">Pending invitations</h3>
-                @foreach (var invitation in pending)
-                {
-                    <div class="d-flex align-items-center gap-2 py-1" @key="invitation.Id">
-                        <Avatar UserId="@invitation.UserId" Name="@invitation.DisplayName" Class="avatar-sm" />
-                        <div class="flex-grow-1">
-                            <strong>@invitation.DisplayName</strong>
-                            <div class="text-muted small">@invitation.Email</div>
-                        </div>
-                        <button class="btn btn-outline-secondary btn-sm" disabled="@(busy)"
-                                @onclick="() => CancelInvitationAsync(invitation)">
-                            Cancel
-                        </button>
-                    </div>
-                }
             }
         </div>
     }
-</div>
+}
+else if (Section == "invite" && Group.IsOwner)
+{
+    <h2 class="h6">Invite people</h2>
+    <input class="form-control form-control-sm" placeholder="Search by name, email or department..."
+           value="@search" @oninput="OnSearchInput" />
+
+    <div class="group-scroll mt-2">
+        @if (searching)
+        {
+            <div class="text-muted small">Searching...</div>
+        }
+        else if (searchedFor is not null && results.Count == 0)
+        {
+            <div class="text-muted small">No one found for “@searchedFor”.</div>
+        }
+
+        @foreach (var p in results)
+        {
+            <div class="d-flex align-items-center gap-2 py-2" @key="p.Id">
+                <Avatar UserId="@p.Id" Name="@p.DisplayName" Class="avatar-sm" />
+                <div class="flex-grow-1">
+                    <strong>@p.DisplayName</strong>
+                    <div class="text-muted small">
+                        @(string.IsNullOrWhiteSpace(p.JobTitle) && string.IsNullOrWhiteSpace(p.Department)
+                            ? p.Email
+                            : string.Join(" · ", new[] { p.JobTitle, p.Department }.Where(s => !string.IsNullOrWhiteSpace(s))))
+                    </div>
+                </div>
+                @if (IsMember(p.Id))
+                {
+                    <span class="badge bg-secondary">Member</span>
+                }
+                else if (IsInvited(p.Id))
+                {
+                    <span class="badge bg-info text-dark">Invited</span>
+                }
+                else
+                {
+                    <button class="btn btn-primary btn-sm" disabled="@(invitingId == p.Id)"
+                            @onclick="() => InviteAsync(p)">Invite</button>
+                }
+            </div>
+        }
+
+        @if (pending.Count > 0)
+        {
+            <h3 class="h6 mt-3">Pending invitations (@pending.Count)</h3>
+            @foreach (var invitation in pending)
+            {
+                <div class="d-flex align-items-center gap-2 py-1" @key="invitation.Id">
+                    <Avatar UserId="@invitation.UserId" Name="@invitation.DisplayName" Class="avatar-sm" />
+                    <div class="flex-grow-1">
+                        <strong>@invitation.DisplayName</strong>
+                        <div class="text-muted small">@invitation.Email</div>
+                    </div>
+                    <button class="btn btn-outline-secondary btn-sm" disabled="@busy"
+                            @onclick="() => CancelInvitationAsync(invitation)">Cancel</button>
+                </div>
+            }
+        }
+    </div>
+}
 
 @code {
     [Parameter, EditorRequired] public GroupDto Group { get; set; } = default!;
-    [Parameter] public EventCallback OnChanged { get; set; }   // the page reloads the group (member count...)
+    [Parameter] public string Section { get; set; } = "members";   // "members" or "invite"
+    [Parameter] public EventCallback OnChanged { get; set; }       // the page reloads the group
 
     private List<GroupMemberDto>? members;
     private bool membersHidden;
@@ -151,6 +158,7 @@
     private bool searching;
     private Guid? invitingId;
     private Guid? confirmRemoveId;
+    private Guid? confirmOwnerId;
     private bool confirmLeave;
     private bool busy;
     private string? message;
@@ -316,6 +324,35 @@
                 message = $"{member.DisplayName} was removed from the group.";
                 confirmRemoveId = null;
                 await OnChanged.InvokeAsync();   // member count changes -> the page reloads the group
+            }
+            else
+            {
+                error = problem;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task TransferAsync(GroupMemberDto member)
+    {
+        busy = true;
+        message = null;
+        error = null;
+        try
+        {
+            var problem = await Community.TransferOwnershipAsync(Group.Id, member.UserId);
+            if (problem is null)
+            {
+                message = $"{member.DisplayName} is now the owner of this group.";
+                confirmOwnerId = null;
+                await OnChanged.InvokeAsync();   // the page reloads: you are no longer the owner
             }
             else
             {

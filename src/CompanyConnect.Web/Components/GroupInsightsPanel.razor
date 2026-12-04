@@ -1,0 +1,324 @@
+﻿@using System.Globalization
+@using System.Text
+@inject InsightsApiClient Api
+@inject IJSRuntime JS
+
+@if (error is not null)
+{
+    <div class="social-card empty-state text-danger">@error</div>
+}
+else if (data is null)
+{
+    <div class="social-card empty-state">Loading statistics...</div>
+}
+else
+{
+    @if (ShowTitle)
+    {
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h4 mb-0">@data.GroupName</h2>
+            <a class="btn btn-soft btn-sm" href="/groups/@data.GroupId">Open the group</a>
+        </div>
+    }
+
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="d-flex gap-2">
+            @foreach (var period in periods)
+            {
+                <button class="btn btn-sm @(days == period ? "btn-primary" : "btn-soft")"
+                        disabled="@refreshing" @onclick="() => ChangePeriodAsync(period)">
+                    Last @period days
+                </button>
+            }
+        </div>
+        <button class="btn btn-outline-primary btn-sm" @onclick="ExportCsvAsync">Export daily data (CSV)</button>
+    </div>
+
+    @* ---- People ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3">
+            <StatCard Title="Members" Value="@data.Members"
+                      Hint="@($"+{data.NewMembers} joined · {data.Departures} left")" />
+        </div>
+        <div class="col-6 col-lg-3">
+            <StatCard Title="Active, last 7 days" Value="@data.ActiveMembers7"
+                      Hint="@($"{Pct(data.ActiveMembers7, data.Members)}% of the members")" />
+        </div>
+        <div class="col-6 col-lg-3">
+            <StatCard Title="Active, last 30 days" Value="@data.ActiveMembers30"
+                      Hint="@($"{Pct(data.ActiveMembers30, data.Members)}% of the members")" />
+        </div>
+        <div class="col-6 col-lg-3">
+            <StatCard Title="Silent members" Value="@data.SilentMembersCount"
+                      Hint="never posted, commented or reacted" />
+        </div>
+    </div>
+
+    @* ---- Content (trend = this period against the previous one) ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><StatCard Title="@($"Posts ({days}d)")" Value="@data.Posts.Current" Previous="@data.Posts.Previous" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="@($"Comments ({days}d)")" Value="@data.Comments.Current" Previous="@data.Comments.Previous" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="@($"Reactions ({days}d)")" Value="@data.Reactions.Current" Previous="@data.Reactions.Previous" /></div>
+        <div class="col-6 col-lg-3">
+            <StatCard Title="Engagement per post" Value="@((int)Math.Round(data.AvgEngagementPerPost))"
+                      Hint="@($"{data.AvgEngagementPerPost.ToString("0.0", CultureInfo.InvariantCulture)} reactions + comments on average")" />
+        </div>
+    </div>
+
+    @* ---- Charts ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-2">Daily activity</h3>
+                <LineChart Title="Daily activity" Labels="labels" Series="activitySeries" />
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-2">Members and active members</h3>
+                <LineChart Title="Members and active members" Labels="labels" Series="membersSeries" />
+            </div></div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-2">Best hours to post (UTC)</h3>
+                <LineChart Title="Activity by hour" Labels="hourLabels" Series="hourSeries" />
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Busiest days of the week</h3>
+                <BarList Items="weekdayBars" />
+            </div></div>
+        </div>
+    </div>
+
+    @* ---- Who and what ---- *@
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Top contributors</h3>
+                @if (data.TopContributors.Count == 0)
+                {
+                    <div class="text-muted small">Nobody has posted or commented in this period.</div>
+                }
+                else
+                {
+                    @foreach (var c in data.TopContributors)
+                    {
+                        <div class="d-flex align-items-center gap-2 py-1" @key="c.UserId">
+                            <Avatar UserId="@c.UserId" Name="@c.DisplayName" Class="avatar-sm" />
+                            <a class="author-link flex-grow-1" href="/profile/@c.UserId"><strong>@c.DisplayName</strong></a>
+                            <span class="text-muted small">@c.Posts posts · @c.Comments comments</span>
+                        </div>
+                    }
+                }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Top hashtags</h3>
+                @if (data.TopTags.Count == 0)
+                {
+                    <div class="text-muted small">No hashtag used in this period.</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var t in data.TopTags)
+                        {
+                            <a class="hashtag-chip" href="/tag/@t.Tag" @key="t.Tag">#@t.Tag <span class="count">@t.Count</span></a>
+                        }
+                    </div>
+                }
+            </div></div>
+        </div>
+    </div>
+
+    <div class="social-card mb-3"><div class="social-card-body">
+        <h3 class="h6 mb-3">Posts that got the most reactions</h3>
+        @if (data.TopPosts.Count == 0)
+        {
+            <div class="text-muted small">No post has received a reaction or a comment in this period.</div>
+        }
+        else
+        {
+            @foreach (var p in data.TopPosts)
+            {
+                <div class="border-top py-2" @key="p.PostId">
+                    <div class="small text-muted">
+                        <a class="author-link" href="/profile/@p.AuthorId"><strong>@p.AuthorName</strong></a>
+                        · @p.CreatedAt.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture)
+                    </div>
+                    <div>@p.Excerpt</div>
+                    <div class="small text-muted">👍 @p.Reactions reactions · 💬 @p.Comments comments</div>
+                </div>
+            }
+        }
+    </div></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Silent members</h3>
+                @if (data.SilentMembersCount == 0)
+                {
+                    <div class="text-muted small">Everybody has taken part at least once. 🎉</div>
+                }
+                else
+                {
+                    @foreach (var m in data.SilentMembers)
+                    {
+                        <div class="d-flex align-items-center gap-2 py-1" @key="m.UserId">
+                            <Avatar UserId="@m.UserId" Name="@m.DisplayName" Class="avatar-sm" />
+                            <a class="author-link flex-grow-1" href="/profile/@m.UserId"><strong>@m.DisplayName</strong></a>
+                            <span class="text-muted small">joined @m.JoinedAt.ToLocalTime().ToString("MMM d, yyyy", CultureInfo.InvariantCulture)</span>
+                        </div>
+                    }
+                    @if (data.SilentMembersCount > data.SilentMembers.Count)
+                    {
+                        <div class="text-muted small mt-2">...and @(data.SilentMembersCount - data.SilentMembers.Count) more.</div>
+                    }
+                }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card"><div class="social-card-body">
+                <h3 class="h6 mb-3">Invitations</h3>
+                <div class="row g-2 text-center">
+                    <div class="col-3"><div class="profile-field"><strong class="h5 mb-0">@data.Invitations.Sent</strong><span class="text-muted small">Sent</span></div></div>
+                    <div class="col-3"><div class="profile-field"><strong class="h5 mb-0">@data.Invitations.Accepted</strong><span class="text-muted small">Accepted</span></div></div>
+                    <div class="col-3"><div class="profile-field"><strong class="h5 mb-0">@data.Invitations.Declined</strong><span class="text-muted small">Declined</span></div></div>
+                    <div class="col-3"><div class="profile-field"><strong class="h5 mb-0">@data.Invitations.Pending</strong><span class="text-muted small">Pending</span></div></div>
+                </div>
+                <div class="text-muted small mt-2">
+                    Acceptance rate: <strong>@Pct(data.Invitations.Accepted, data.Invitations.Accepted + data.Invitations.Declined)%</strong>
+                    of the invitations that were answered.
+                </div>
+            </div></div>
+        </div>
+    </div>
+
+    <p class="text-muted small">
+        Days and hours are UTC. "Active" means the member posted, commented or reacted.
+        Departures are counted from the day this feature was installed.
+    </p>
+}
+
+@code {
+    private static readonly int[] periods = [7, 30, 90];
+    private static readonly string[] Weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    private static readonly List<string> hourLabels = Enumerable.Range(0, 24).Select(h => $"{h}h").ToList();
+
+    [Parameter, EditorRequired] public Guid GroupId { get; set; }
+    [Parameter] public bool ShowTitle { get; set; }   // the admin page shows the group name
+
+    private GroupInsightsDto? data;
+    private string? error;
+    private int days = 30;
+    private bool refreshing;
+    private Guid loadedFor;
+
+    private List<string> labels = [];
+    private List<ChartSeries> activitySeries = [];
+    private List<ChartSeries> membersSeries = [];
+    private List<ChartSeries> hourSeries = [];
+    private List<BarItem> weekdayBars = [];
+
+    private static int Pct(int part, int whole) => whole == 0 ? 0 : (int)Math.Round(100.0 * part / whole);
+
+    // Runs when the panel opens, and again if it is shown for another group.
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == GroupId) return;
+        loadedFor = GroupId;
+        data = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        refreshing = true;
+        try
+        {
+            var result = await Api.GetGroupInsightsAsync(GroupId, days);
+            if (result is null)
+            {
+                error = "The statistics returned no data.";
+                return;
+            }
+
+            data = result;
+            error = null;
+            BuildCharts(result);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Unauthorized)
+        {
+            error = "Your session has expired. Please sign in again.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.Forbidden)
+        {
+            error = "Only the group owner or an administrator can see these statistics.";
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.NotFound)
+        {
+            error = "This group does not exist.";
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running (and is the database migration applied)?";
+        }
+        finally
+        {
+            refreshing = false;
+        }
+    }
+
+    private void BuildCharts(GroupInsightsDto d)
+    {
+        labels = d.Daily.Select(x => x.Date.ToString("MMM d", CultureInfo.InvariantCulture)).ToList();
+        activitySeries =
+        [
+            new ChartSeries("Posts", d.Daily.Select(x => x.Posts).ToList(), "#16a34a"),
+            new ChartSeries("Comments", d.Daily.Select(x => x.Comments).ToList(), "#f59e0b"),
+            new ChartSeries("Reactions", d.Daily.Select(x => x.Reactions).ToList(), "#8b5cf6")
+        ];
+        membersSeries =
+        [
+            new ChartSeries("Members", d.Daily.Select(x => x.Members).ToList(), "#2563eb"),
+            new ChartSeries("Active members", d.Daily.Select(x => x.ActiveMembers).ToList(), "#16a34a")
+        ];
+        hourSeries = [new ChartSeries("Activity", d.ActivityByHour.ToList(), "#2563eb")];
+        weekdayBars = d.ActivityByWeekday
+            .Select((count, index) => new BarItem(Weekdays[index], count))
+            .ToList();
+    }
+
+    private async Task ChangePeriodAsync(int period)
+    {
+        if (period == days) return;
+        days = period;
+        await LoadAsync();
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        if (data is null) return;
+
+        var sb = new StringBuilder("date,posts,comments,reactions,active_members,members\n");
+        foreach (var d in data.Daily)
+        {
+            sb.Append(d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).Append(',')
+              .Append(d.Posts).Append(',')
+              .Append(d.Comments).Append(',')
+              .Append(d.Reactions).Append(',')
+              .Append(d.ActiveMembers).Append(',')
+              .Append(d.Members).Append('\n');
+        }
+
+        await JS.InvokeVoidAsync("companyConnectDownload", $"group-insights-{data.Days}d.csv", sb.ToString());
+    }
+}

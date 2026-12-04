@@ -38,7 +38,30 @@ public class CommunityApiClient(HttpClient http)
         var response = await http.PostAsync($"api/groups/{groupId}/leave", null);
         return await ReadErrorAsync(response, "Could not leave the group.");
     }
+    public async Task<(GroupDto? Group, string? Error)> UpdateGroupAsync(
+    Guid groupId, string name, string description, bool isPublic)
+    {
+        var response = await http.PutAsJsonAsync($"api/groups/{groupId}", new { name, description, isPublic });
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+            return (null, "Your session has expired. Please sign in again.");
+        if (response.IsSuccessStatusCode)
+            return (await response.Content.ReadFromJsonOrDefaultAsync<GroupDto>(), null);
 
+        var body = await response.Content.ReadFromJsonOrDefaultAsync<PostsApiClient.ErrorBody>();
+        return (null, body?.Error ?? "Could not update the group.");
+    }
+
+    public async Task<string?> DeleteGroupAsync(Guid groupId)
+    {
+        var response = await http.DeleteAsync($"api/groups/{groupId}");
+        return await ReadErrorAsync(response, "Could not delete the group.");
+    }
+
+    public async Task<string?> TransferOwnershipAsync(Guid groupId, Guid newOwnerId)
+    {
+        var response = await http.PostAsync($"api/groups/{groupId}/members/{newOwnerId}/make-owner", null);
+        return await ReadErrorAsync(response, "Could not transfer the ownership.");
+    }
     private static async Task<string?> ReadErrorAsync(HttpResponseMessage response, string fallback)
     {
         if (response.StatusCode == HttpStatusCode.Unauthorized)

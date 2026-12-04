@@ -1,4 +1,5 @@
 ﻿using CompanyConnect.Application.Admin;
+using CompanyConnect.Application.Engagement;
 using CompanyConnect.Application.Moderation;
 using CompanyConnect.Application.Notifications;
 using CompanyConnect.Application.Posts;
@@ -10,7 +11,8 @@ namespace CompanyConnect.Infrastructure;
 public sealed class ModerationService(
     AppDbContext db,
     ICurrentUser currentUser,
-    INotificationService notifications) : IModerationService
+    INotificationService notifications,
+    IMentionService mentions) : IModerationService
 {
     private const int MaxDetailsLength = 500;
 
@@ -29,6 +31,7 @@ public sealed class ModerationService(
         post.Content = text;
         post.EditedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await mentions.SyncPostAsync(post.Id, ct);
 
         return new PostDto(post.Id, post.AuthorId, currentUser.DisplayName,
             post.Content, post.CreatedAt, post.GroupId, post.EditedAt);
@@ -55,6 +58,7 @@ public sealed class ModerationService(
         comment.Content = text;
         comment.EditedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        await mentions.SyncCommentAsync(comment.Id, ct);
 
         return new CommentDto(comment.Id, comment.PostId, comment.AuthorId,
             currentUser.DisplayName, comment.Content, comment.CreatedAt, comment.EditedAt);

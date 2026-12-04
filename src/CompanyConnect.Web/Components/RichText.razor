@@ -1,0 +1,82 @@
+﻿@using System.Net
+@using System.Text
+
+@((MarkupString)Build())
+
+@code {
+    [Parameter] public string Text { get; set; } = "";
+    [Parameter] public IReadOnlyList<MentionDto>? Mentions { get; set; }
+
+    private static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+
+    // Same boundary rules as the server (MentionService), so what is highlighted is what was stored.
+    private static bool IsMentionBoundary(string text, int at)
+        => at == 0 || !(IsWordChar(text[at - 1]) || text[at - 1] is '@' or '.');
+
+    private static bool IsTagBoundary(string text, int at)
+        => at == 0 || !(IsWordChar(text[at - 1]) || text[at - 1] is '#' or '&');
+
+    private static bool IsMentionAt(string text, int at, string label)
+    {
+        var end = at + 1 + label.Length;
+        if (end > text.Length) return false;
+        if (string.Compare(text, at + 1, label, 0, label.Length, StringComparison.OrdinalIgnoreCase) != 0) return false;
+        return end == text.Length || !IsWordChar(text[end]);
+    }
+
+    private static int TagLength(string text, int start)
+    {
+        var n = 0;
+        while (start + n < text.Length && IsWordChar(text[start + n])) n++;
+        return n is >= 2 and <= 50 && text.AsSpan(start, n).ToString().Any(char.IsLetter) ? n : 0;
+    }
+
+    // Plain text is HTML-encoded; only our own <a> tags are real markup.
+    private string Build()
+    {
+        var text = Text ?? "";
+        var labels = (Mentions ?? [])
+            .GroupBy(m => m.Label, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .OrderByDescending(m => m.Label.Length)
+            .ToList();
+
+        var sb = new StringBuilder(text.Length + 64);
+        var run = 0;   // start of the plain text that has not been written yet
+        var i = 0;
+
+        while (i < text.Length)
+        {
+            if (text[i] == '@' && IsMentionBoundary(text, i))
+            {
+                var found = labels.FirstOrDefault(m => IsMentionAt(text, i, m.Label));
+                if (found is not null)
+                {
+                    sb.Append(WebUtility.HtmlEncode(text[run..i]));
+                    var shown = text.Substring(i + 1, found.Label.Length);
+                    sb.Append($"<a class=\"mention\" href=\"/profile/{found.UserId}\">@{WebUtility.HtmlEncode(shown)}</a>");
+                    i += 1 + found.Label.Length;
+                    run = i;
+                    continue;
+                }
+            }
+            else if (text[i] == '#' && IsTagBoundary(text, i))
+            {
+                var length = TagLength(text, i + 1);
+                if (length > 0)
+                {
+                    sb.Append(WebUtility.HtmlEncode(text[run..i]));
+                    var tag = text.Substring(i + 1, length);
+                    sb.Append($"<a class=\"hashtag\" href=\"/tag/{Uri.EscapeDataString(tag.ToLowerInvariant())}\">#{WebUtility.HtmlEncode(tag)}</a>");
+                    i += 1 + length;
+                    run = i;
+                    continue;
+                }
+            }
+            i++;
+        }
+
+        sb.Append(WebUtility.HtmlEncode(text[run..]));
+        return sb.ToString();
+    }
+}

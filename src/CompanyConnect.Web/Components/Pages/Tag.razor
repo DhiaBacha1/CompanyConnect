@@ -1,0 +1,136 @@
+﻿@page "/tag/{HashTag}"
+@using CompanyConnect.Web
+@inject PostsApiClient Api
+
+<PageTitle>#@HashTag</PageTitle>
+
+<p><a class="text-muted" href="/feed">&larr; Back to the feed</a></p>
+
+<div class="page-heading">
+    <h1>#@HashTag</h1>
+    <p>Posts that use this hashtag.</p>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger">@error</p>
+}
+
+@if (result is null)
+{
+    <div class="social-card empty-state">Loading posts...</div>
+}
+else if (result.Items.Count == 0)
+{
+    <div class="social-card empty-state">No visible post uses #@HashTag yet.</div>
+}
+else
+{
+    @foreach (var post in result.Items)
+    {
+        <div class="social-card post-card" @key="post.Id">
+            <div class="social-card-body">
+                <div class="post-header">
+                    <a class="author-link" href="/profile/@post.AuthorId">
+                        <Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" />
+                    </a>
+                    <div class="author-meta">
+                        <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
+                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")@(post.GroupId is null ? "" : " · in a group")</span>
+                    </div>
+                </div>
+
+                <p class="post-content"><RichText Text="@post.Content" Mentions="@MentionsOf(post.Id)" /></p>
+                <PostImages ImageIds="@ImagesOf(post.Id)" />
+
+                @if (CountsOf(post.Id).Count > 0)
+                {
+                    <div class="reaction-summary">
+                        @foreach (var c in CountsOf(post.Id))
+                        {
+                            <span class="reaction-chip" title="@c.Type">@Emoji(c.Type) @c.Count</span>
+                        }
+                    </div>
+                }
+
+                <a class="btn btn-soft btn-sm" href="@(post.GroupId is null ? "/feed" : $"/groups/{post.GroupId}")">
+                    @(post.GroupId is null ? "Open the feed" : "Open the group")
+                </a>
+            </div>
+        </div>
+    }
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <span class="text-muted small">@result.Total @(result.Total == 1 ? "post" : "posts") · page @(page) of @TotalPages</span>
+        <div class="d-flex gap-2">
+            <button class="btn btn-soft btn-sm" disabled="@(page <= 1)" @onclick="() => GoToPageAsync(page - 1)">Previous</button>
+            <button class="btn btn-soft btn-sm" disabled="@(page >= TotalPages)" @onclick="() => GoToPageAsync(page + 1)">Next</button>
+        </div>
+    </div>
+}
+
+@code {
+    private const int PageSize = 10;
+
+    [Parameter] public string HashTag { get; set; } = "";
+
+    private PagedResult<PostDto>? result;
+    private Dictionary<Guid, PostExtrasDto> extras = [];
+    private int page = 1;
+    private string loadedFor = "";
+    private string? error;
+
+    private int TotalPages => result is null ? 1 : Math.Max(1, (int)Math.Ceiling(result.Total / (double)PageSize));
+
+    private IReadOnlyList<MentionDto> MentionsOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.Mentions ?? [] : [];
+
+    private IReadOnlyList<Guid> ImagesOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.ImageIds : [];
+
+    private IReadOnlyList<ReactionCountDto> CountsOf(Guid postId)
+        => extras.TryGetValue(postId, out var e) ? e.Reactions : [];
+
+    private static string Emoji(string type) => type switch
+    {
+        "Love" => "❤️",
+        "Celebrate" => "👏",
+        "Insightful" => "💡",
+        "Funny" => "😂",
+        _ => "👍"
+    };
+
+    // Runs when the page opens, and again when the URL changes to another tag.
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = HashTag.ToLowerInvariant();
+        if (key == loadedFor) return;
+        loadedFor = key;
+        page = 1;
+        result = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            result = await Api.GetPostsByTagAsync(HashTag, page, PageSize);
+            extras = result is { Items.Count: > 0 }
+                ? await Api.GetExtrasAsync(result.Items.Select(p => p.Id))
+                : [];
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+            result ??= new PagedResult<PostDto>([], 0, 1, PageSize);
+        }
+    }
+
+    private async Task GoToPageAsync(int target)
+    {
+        page = Math.Clamp(target, 1, TotalPages);
+        await LoadAsync();
+    }
+}

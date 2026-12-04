@@ -2,6 +2,8 @@ using CompanyConnect.Application.Posts;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CompanyConnect.Application.Moderation;
+using CompanyConnect.Application.Engagement;
+
 
 
 namespace CompanyConnect.Api.Controllers;
@@ -14,7 +16,9 @@ public record CreateCommentRequest(string Content);
 public class CommentsController(
     CreateCommentHandler create,
     GetCommentsHandler get,
-    IModerationService moderation) : ControllerBase
+    IModerationService moderation,
+    IMentionService mentions,
+    ILogger<CommentsController> logger) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<CommentDto>> Create(Guid postId, CreateCommentRequest req, CancellationToken ct)
@@ -22,6 +26,14 @@ public class CommentsController(
         try
         {
             var dto = await create.HandleAsync(new CreateCommentCommand(postId, req.Content), ct);
+            try
+            {
+                await mentions.SyncCommentAsync(dto.Id, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Could not index the mentions of comment {CommentId}.", dto.Id);
+            }
             return CreatedAtAction(nameof(Get), new { postId }, dto);
         }
         catch (ArgumentException ex)

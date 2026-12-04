@@ -1,4 +1,6 @@
 ﻿using CompanyConnect.Application.Admin;
+using CompanyConnect.Application.Groups;
+
 
 namespace CompanyConnect.Application.Community;
 
@@ -20,4 +22,8 @@ public interface ICommunityService
 
     // Notifications.
     Task MarkAllNotificationsReadAsync(CancellationToken ct = default);
+    // Group settings (owner only).
+    Task<GroupDto> UpdateGroupAsync(Guid groupId, string name, string description, bool isPublic, CancellationToken ct = default);
+    Task DeleteGroupAsync(Guid groupId, CancellationToken ct = default);
+    Task TransferOwnershipAsync(Guid groupId, Guid newOwnerId, CancellationToken ct = default);
 }
