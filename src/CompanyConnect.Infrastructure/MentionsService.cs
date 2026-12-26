@@ -159,16 +159,8 @@ public sealed class MentionService(
     //  Helpers
     // =====================================================================
 
-    // Posts the current user is allowed to see: not hidden, and either in the feed,
-    // in a public group, or in a group the user belongs to.
     private IQueryable<Post> VisiblePosts()
-    {
-        var userId = currentUser.UserId;
-        return db.Posts.AsNoTracking().Where(p => !p.IsHidden && (
-            p.GroupId == null ||
-            db.Groups.Any(g => g.Id == p.GroupId && g.IsPublic) ||
-            db.GroupMembers.Any(m => m.GroupId == p.GroupId && m.UserId == userId)));
-    }
+        => db.VisiblePosts(currentUser.UserId).AsNoTracking();
 
     private static HashSet<string> ExtractTags(string? text)
         => TagPattern.Matches(text ?? "")

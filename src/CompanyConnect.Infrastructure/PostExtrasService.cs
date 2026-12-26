@@ -21,10 +21,16 @@ public sealed class PostExtrasService(
     public async Task<IReadOnlyList<PostExtrasDto>> GetExtrasAsync(
      IReadOnlyCollection<Guid> postIds, CancellationToken ct = default)
     {
-        var ids = postIds.Distinct().Take(100).ToList();
-        if (ids.Count == 0)
+        var requested = postIds.Distinct().Take(100).ToList();
+        if (requested.Count == 0)
             return [];
         var userId = currentUser.UserId;
+
+        // Posts the user may not see come back empty, exactly like posts that do not exist.
+        var ids = await db.VisiblePosts(userId)
+            .Where(p => requested.Contains(p.Id))
+            .Select(p => p.Id)
+            .ToListAsync(ct);
 
         var counts = await db.Reactions.AsNoTracking()
             .Where(r => ids.Contains(r.PostId))
@@ -55,7 +61,7 @@ public sealed class PostExtrasService(
                 select new { c.PostId, m.CommentId, m.MentionedUserId, m.Label })
             .ToListAsync(ct);
 
-        return ids.Select(id => new PostExtrasDto(
+        return requested.Select(id => new PostExtrasDto(
             id,
             BuildCounts(counts.Where(c => c.PostId == id).Select(c => (c.Type, c.Count))),
             mine.Where(m => m.PostId == id)
@@ -78,8 +84,8 @@ public sealed class PostExtrasService(
             ?? throw new ArgumentException("Unsupported reaction type.");
         var userId = currentUser.UserId;
 
-        var authorId = await db.Posts.AsNoTracking()
-            .Where(p => p.Id == postId && !p.IsHidden)
+        var authorId = await db.VisiblePosts(userId).AsNoTracking()
+            .Where(p => p.Id == postId)
             .Select(p => (Guid?)p.AuthorId)
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException("Post not found.");

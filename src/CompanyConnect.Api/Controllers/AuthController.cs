@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using CompanyConnect.Application.Admin;
+using CompanyConnect.Application.Auth;
 using CompanyConnect.Domain.Entities;
 using CompanyConnect.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -21,6 +22,7 @@ public class AuthController(
     UserManager<ApplicationUser> users,
     AppDbContext db,
     IConfiguration configuration,
+    LoginThrottle throttle,
     ILogger<AuthController> logger) : ControllerBase
 {
     [AllowAnonymous]
@@ -39,6 +41,8 @@ public class AuthController(
             Email = email,
             DisplayName = displayName
         };
+        // The login account and the member profile are created together, or not at all.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var result = await users.CreateAsync(identityUser, request.Password);
         if (!result.Succeeded)
             return BadRequest(new { error = string.Join(" ", result.Errors.Select(e => e.Description)) });
@@ -54,6 +58,7 @@ public class AuthController(
         // Emails listed in the "Admin:Emails" setting become administrators when they register.
         if (AdminSeeder.GetAdminEmails(configuration).Contains(email))
             await users.AddToRoleAsync(identityUser, AppRoles.Admin);
+        await transaction.CommitAsync(ct);
 
         await LogActivityAsync(identityUser.Id, ActivityType.Register, ct);
         return Ok(await CreateTokenAsync(identityUser));
@@ -63,10 +68,18 @@ public class AuthController(
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken ct)
     {
-        var email = request.Email?.Trim().ToLowerInvariant();
-        var identityUser = await users.FindByEmailAsync(email ?? "");
+        var email = request.Email?.Trim().ToLowerInvariant() ?? "";
+        if (throttle.IsBlocked(email))
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new { error = "Too many failed attempts. Please try again in 15 minutes." });
+
+        var identityUser = await users.FindByEmailAsync(email);
         if (identityUser is null || !await users.CheckPasswordAsync(identityUser, request.Password))
+        {
+            throttle.RecordFailure(email);
             return Unauthorized(new { error = "Invalid email or password." });
+        }
+        throttle.Reset(email);
         if (await users.IsLockedOutAsync(identityUser))
             return StatusCode(StatusCodes.Status403Forbidden,
                 new { error = "This account has been deactivated. Please contact an administrator." });

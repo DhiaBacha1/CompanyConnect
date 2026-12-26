@@ -9,9 +9,9 @@ public class AuthenticatedCurrentUser(IHttpContextAccessor httpContext) : ICurre
     public Guid UserId
         => Guid.TryParse(httpContext.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
             ? id
-            : DevCurrentUser.DevUserId;
+            : throw new UnauthorizedAccessException("No signed-in user.");
 
     public string DisplayName
         => httpContext.HttpContext?.User.FindFirstValue(ClaimTypes.Name)
-            ?? "Dev User";
+            ?? "Unknown user";
 }

@@ -22,6 +22,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = response.Token;
         DisplayName = response.DisplayName;
+        UserId = response.UserId;
         IsAdmin = response.IsAdmin;
         persistentClearPending = false;
         restored = true;
@@ -40,6 +41,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
             {
                 Token = result.Value.Token;
                 DisplayName = result.Value.DisplayName;
+                UserId = result.Value.UserId;
                 IsAdmin = result.Value.IsAdmin;
             }
             else if (result.Success && result.Value is not null)
@@ -61,6 +63,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = null;
         DisplayName = null;
+        UserId = null;
         IsAdmin = false;
         persistentClearPending = true;
         await ClearPersistentAsync();
@@ -70,6 +73,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     {
         Token = null;
         DisplayName = null;
+        UserId = null;
         IsAdmin = false;
         persistentClearPending = true;
         IsReady = true;

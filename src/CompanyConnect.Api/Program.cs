@@ -1,3 +1,4 @@
+using CompanyConnect.Application.Auth;
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Application.Groups;
 using CompanyConnect.Infrastructure;
@@ -67,6 +68,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddAuthorization();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LoginThrottle>();
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 

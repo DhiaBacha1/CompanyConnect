@@ -92,10 +92,11 @@ public sealed class ModerationService(
         if (parsedReason == ReportReason.Other && text.Length == 0)
             throw new ArgumentException("Please describe the problem.");
 
+        var visiblePosts = db.VisiblePosts(currentUser.UserId);
         var authorId = type == ReportTargetType.Post
-            ? await db.Posts.Where(p => p.Id == targetId && !p.IsHidden)
+            ? await visiblePosts.Where(p => p.Id == targetId)
                 .Select(p => (Guid?)p.AuthorId).FirstOrDefaultAsync(ct)
-            : await db.Comments.Where(c => c.Id == targetId && !c.IsHidden)
+            : await db.Comments.Where(c => c.Id == targetId && !c.IsHidden && visiblePosts.Any(p => p.Id == c.PostId))
                 .Select(c => (Guid?)c.AuthorId).FirstOrDefaultAsync(ct);
 
         if (authorId is null)
