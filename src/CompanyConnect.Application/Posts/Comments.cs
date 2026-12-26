@@ -9,6 +9,7 @@ public interface ICommentRepository
 {
     Task<bool> PostExistsAsync(Guid postId, CancellationToken ct = default);
     Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default);
+    Task<Guid?> GetPostGroupIdAsync(Guid postId, CancellationToken ct = default);
     Task AddAsync(Comment comment, CancellationToken ct = default);
     Task<IReadOnlyList<CommentDto>> GetByPostAsync(Guid postId, CancellationToken ct = default);
 }
@@ -47,7 +48,7 @@ public class CreateCommentHandler(
                 postAuthorId.Value,
                 NotificationType.Comment,
                 $"{currentUser.DisplayName} commented on your post.",
-                $"/feed#post-{comment.PostId}",
+                PostLinks.For(comment.PostId, await comments.GetPostGroupIdAsync(comment.PostId, ct)),
                 ct);
         }
 

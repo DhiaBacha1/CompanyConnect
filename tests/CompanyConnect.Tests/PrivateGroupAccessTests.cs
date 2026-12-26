@@ -103,6 +103,21 @@ public sealed class PrivateGroupAccessTests : IDisposable
             moderation.ReportAsync(type, id, nameof(ReportReason.Other), "Test"));
     }
 
+    [Fact]
+    public async Task GroupPostNotifications_LinkToTheGroup()
+    {
+        var sent = new RecordingNotifications();
+        var user = new CurrentUser(outsider);
+        await new CreateCommentHandler(Comments(outsider), user, sent)
+            .HandleAsync(new CreateCommentCommand(publicPost.Id, "Hi"));
+        await new PostExtrasService(db, user, sent).SetReactionAsync(publicPost.Id, "Love");
+        await new PostExtrasService(db, user, sent).SetReactionAsync(feedPost.Id, "Love");
+
+        Assert.Equal(
+            [$"/groups/{publicPost.GroupId}", $"/groups/{publicPost.GroupId}", $"/feed#post-{feedPost.Id}"],
+            sent.Links);
+    }
+
     private CommentRepository Comments(User user) => new(db, new CurrentUser(user));
     private PostExtrasService Extras(User user) => new(db, new CurrentUser(user), new NoNotifications());
 
@@ -116,6 +131,18 @@ public sealed class PrivateGroupAccessTests : IDisposable
     {
         public Guid UserId => user.Id;
         public string DisplayName => user.DisplayName;
+    }
+
+    private sealed class RecordingNotifications : INotificationService
+    {
+        public List<string?> Links { get; } = [];
+
+        public Task NotifyAsync(Guid userId, NotificationType type, string message,
+            string? link = null, CancellationToken ct = default)
+        {
+            Links.Add(link);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class NoNotifications : INotificationService

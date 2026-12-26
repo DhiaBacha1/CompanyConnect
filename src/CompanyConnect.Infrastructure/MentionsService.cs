@@ -67,7 +67,7 @@ public sealed class MentionService(
             post.GroupId,
             found.Select(m => m.UserId).Where(id => !alreadyNotified.Contains(id)).Distinct().ToList(),
             "post",
-            post.GroupId is null ? $"/feed#post-{postId}" : $"/groups/{post.GroupId}",
+            PostLinks.For(postId, post.GroupId),
             ct);
     }
 
@@ -104,7 +104,7 @@ public sealed class MentionService(
             comment.GroupId,
             found.Select(m => m.UserId).Where(id => !alreadyNotified.Contains(id)).Distinct().ToList(),
             "comment",
-            comment.GroupId is null ? $"/feed#post-{comment.PostId}" : $"/groups/{comment.GroupId}",
+            PostLinks.For(comment.PostId, comment.GroupId),
             ct);
     }
 

@@ -84,9 +84,9 @@ public sealed class PostExtrasService(
             ?? throw new ArgumentException("Unsupported reaction type.");
         var userId = currentUser.UserId;
 
-        var authorId = await db.VisiblePosts(userId).AsNoTracking()
+        var post = await db.VisiblePosts(userId).AsNoTracking()
             .Where(p => p.Id == postId)
-            .Select(p => (Guid?)p.AuthorId)
+            .Select(p => new { p.AuthorId, p.GroupId })
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException("Post not found.");
 
@@ -102,12 +102,12 @@ public sealed class PostExtrasService(
             db.Reactions.Add(new Reaction { PostId = postId, UserId = userId, Type = normalized });
         await db.SaveChangesAsync(ct);
 
-        if (!sameAgain && authorId != userId)
+        if (!sameAgain && post.AuthorId != userId)
             await notifications.NotifyAsync(
-                authorId,
+                post.AuthorId,
                 NotificationType.Reaction,
                 $"{currentUser.DisplayName} reacted {ReactionTypes.Emoji(normalized)} to your post.",
-                $"/feed#post-{postId}",
+                PostLinks.For(postId, post.GroupId),
                 ct);
 
         var extras = (await GetExtrasAsync([postId], ct)).First();
