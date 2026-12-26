@@ -1,6 +1,6 @@
 @CompanyConnect.Api_HostAddress = http://localhost:5279
 
-GET {{CompanyConnect.Api_HostAddress}}/weatherforecast/
+GET {{CompanyConnect.Api_HostAddress}}/openapi/v1.json
 Accept: application/json
 
 ###

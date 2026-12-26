@@ -1,6 +1,6 @@
 # Cahier des charges — CompanyConnect
 
-**Version :** 1.0  
+**Version :** 1.1  
 **Date :** 2026  
 **Type de projet :** plateforme sociale interne d’entreprise
 
@@ -31,16 +31,19 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 ### 3.2 Objectifs spécifiques
 
 - Permettre l’inscription et la connexion sécurisées.
-- Publier des contenus textuels.
+- Publier des contenus textuels et des images.
+- Mentionner des collègues (@) et classer les contenus par hashtags (#).
 - Commenter les publications.
-- Ajouter ou retirer une réaction de type Like.
+- Réagir aux publications avec plusieurs types de réactions.
 - Créer et consulter des groupes.
 - Gérer les groupes publics et privés.
 - Inviter des utilisateurs dans un groupe privé.
 - Accepter ou refuser une invitation.
 - Afficher et gérer les notifications.
 - Recevoir des notifications en temps réel avec SignalR.
-- Consulter et modifier le nom d’affichage de son profil.
+- Consulter et modifier son profil (photo, poste, service, localisation, biographie).
+- Modérer les contenus et administrer les utilisateurs.
+- Suivre l’utilisation de la plateforme et l’activité des groupes.
 - Fournir une interface responsive adaptée au bureau et au mobile.
 
 ## 4. Périmètre fonctionnel
@@ -61,8 +64,10 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 |---|---|---:|---|
 | PROF-01 | Consulter son nom, son email et sa date d’inscription. | Haute | Implémenté |
 | PROF-02 | Modifier son nom d’affichage. | Haute | Implémenté |
-| PROF-03 | Ajouter une biographie et un avatar. | Moyenne | Prévu |
-| PROF-04 | Consulter des statistiques personnelles. | Basse | Prévu |
+| PROF-03 | Ajouter une biographie, un poste, un service, une localisation et une photo. | Moyenne | Implémenté |
+| PROF-04 | Consulter son nombre de publications et de groupes. | Basse | Implémenté |
+| PROF-05 | Changer son mot de passe. | Moyenne | Implémenté |
+| PROF-06 | Rechercher des collègues et consulter leur profil. | Moyenne | Implémenté |
 
 ### 4.3 Publications, commentaires et réactions
 
@@ -74,8 +79,12 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | POST-04 | Consulter les commentaires d’une publication. | Haute | Implémenté |
 | POST-05 | Ajouter un commentaire. | Haute | Implémenté |
 | POST-06 | Ajouter ou retirer une réaction Like. | Haute | Implémenté |
-| POST-07 | Modifier ou supprimer ses publications et commentaires. | Moyenne | Prévu |
-| POST-08 | Ajouter plusieurs types de réactions. | Basse | Prévu |
+| POST-07 | Modifier ou supprimer ses publications et commentaires. | Moyenne | Implémenté |
+| POST-08 | Réagir avec Like, Love, Celebrate, Insightful ou Funny. | Basse | Implémenté |
+| POST-09 | Joindre jusqu’à 4 images de 5 Mo maximum à une publication. | Moyenne | Implémenté |
+| POST-10 | Mentionner un utilisateur avec @. | Moyenne | Implémenté |
+| POST-11 | Utiliser des hashtags et consulter les publications d’un hashtag. | Moyenne | Implémenté |
+| POST-12 | Signaler un contenu. | Moyenne | Implémenté |
 
 ### 4.4 Groupes
 
@@ -89,8 +98,12 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | GROUP-06 | Inviter un utilisateur par email. | Haute | Implémenté |
 | GROUP-07 | Accepter ou refuser une invitation. | Haute | Implémenté |
 | GROUP-08 | Consulter les membres d’un groupe. | Moyenne | Implémenté |
-| GROUP-09 | Gérer les rôles administrateur et modérateur. | Moyenne | Prévu |
-| GROUP-10 | Rechercher et filtrer les groupes. | Moyenne | Prévu |
+| GROUP-09 | Gérer les rôles administrateur et modérateur au sein d’un groupe. | Moyenne | Prévu |
+| GROUP-10 | Rechercher et filtrer les groupes. | Moyenne | Implémenté |
+| GROUP-11 | Modifier ou supprimer un groupe en tant que propriétaire. | Moyenne | Implémenté |
+| GROUP-12 | Transférer la propriété d’un groupe à un membre. | Moyenne | Implémenté |
+| GROUP-13 | Quitter un groupe ou en retirer un membre. | Moyenne | Implémenté |
+| GROUP-14 | Consulter les statistiques d’un groupe (propriétaire ou administrateur). | Moyenne | Implémenté |
 
 ### 4.5 Notifications
 
@@ -100,16 +113,27 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | NOTIF-02 | Consulter ses notifications. | Haute | Implémenté |
 | NOTIF-03 | Marquer une notification comme lue. | Haute | Implémenté |
 | NOTIF-04 | Recevoir une notification en temps réel via SignalR. | Haute | Implémenté |
-| NOTIF-05 | Déclencher des notifications pour les commentaires et réactions. | Moyenne | À compléter |
-| NOTIF-06 | Afficher un compteur de notifications non lues. | Moyenne | Prévu |
+| NOTIF-05 | Déclencher des notifications pour les commentaires et réactions. | Moyenne | Implémenté |
+| NOTIF-06 | Afficher un compteur de notifications non lues. | Moyenne | Implémenté |
+| NOTIF-07 | Notifier les mentions et les décisions de modération. | Moyenne | Implémenté |
+
+### 4.6 Administration et modération
+
+| Référence | Exigence | Priorité | État |
+|---|---|---:|---|
+| ADMIN-01 | Consulter un tableau de bord d’utilisation de la plateforme. | Haute | Implémenté |
+| ADMIN-02 | Attribuer ou retirer le rôle administrateur. | Haute | Implémenté |
+| ADMIN-03 | Activer ou désactiver un compte, avec effet immédiat. | Haute | Implémenté |
+| ADMIN-04 | Traiter les signalements dans une file de modération. | Haute | Implémenté |
+| ADMIN-05 | Suivre l’activité de l’ensemble des groupes. | Moyenne | Implémenté |
 
 ## 5. Acteurs
 
 - **Visiteur** : crée un compte ou se connecte.
 - **Utilisateur authentifié** : accède aux fonctions sociales, de profil et de groupe.
-- **Propriétaire de groupe** : gère les invitations et les membres selon les règles métier.
+- **Propriétaire de groupe** : gère le groupe, ses invitations et ses membres, et consulte ses statistiques.
 - **Service SignalR** : transmet les notifications en temps réel.
-- **Administrateur système** : acteur futur pour la modération et l’administration globale.
+- **Administrateur système** : gère les utilisateurs, traite les signalements et consulte les tableaux de bord.
 
 ## 6. Exigences non fonctionnelles
 
@@ -118,7 +142,7 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 - Toutes les routes sociales doivent être protégées par JWT.
 - Les mots de passe doivent être gérés par ASP.NET Core Identity.
 - Les permissions doivent être vérifiées côté serveur, jamais uniquement dans l’interface Blazor.
-- La clé JWT ne doit pas être stockée en clair dans le dépôt en production ; utiliser User Secrets, des variables d’environnement ou Azure Key Vault.
+- La clé JWT ne doit jamais être stockée dans le dépôt ; utiliser User Secrets en développement, des variables d’environnement ou Azure Key Vault en production.
 - Les données doivent être validées côté API.
 - Les accès aux groupes privés doivent être contrôlés à chaque requête.
 
@@ -179,6 +203,11 @@ Les principales données fonctionnelles sont :
 - groupe ;
 - membre de groupe ;
 - invitation de groupe ;
+- départ de groupe ;
+- image de publication et photo de profil ;
+- mention et hashtag ;
+- signalement ;
+- événement d’activité ;
 - notification.
 
 Les relations et suppressions en cascade doivent être configurées pour éviter les chemins de cascade multiples SQL Server.
@@ -190,16 +219,28 @@ Les relations et suppressions en cascade doivent être configurées pour éviter
 | POST | `/api/auth/register` | Créer un compte |
 | POST | `/api/auth/login` | Se connecter et obtenir un JWT |
 | GET | `/api/profile` | Consulter son profil |
-| PUT | `/api/profile` | Modifier son nom d’affichage |
+| PUT | `/api/profile` | Modifier son profil |
+| PUT/DELETE | `/api/profile/avatar` | Changer ou retirer sa photo |
+| POST | `/api/profile/password` | Changer son mot de passe |
+| GET | `/api/people` | Rechercher des collègues |
 | GET | `/api/posts` | Consulter le fil |
 | POST | `/api/posts` | Publier un message |
+| POST | `/api/posts/compose` | Publier un message avec images |
+| PUT/DELETE | `/api/posts/{id}` | Modifier ou supprimer une publication |
 | GET | `/api/posts/{id}/comments` | Consulter les commentaires |
 | POST | `/api/posts/{id}/comments` | Ajouter un commentaire |
-| POST | `/api/posts/{id}/reactions` | Ajouter ou retirer un Like |
+| PUT | `/api/posts/{id}/reaction` | Choisir ou retirer une réaction |
+| GET | `/api/tags/{tag}/posts` | Consulter les publications d’un hashtag |
+| POST | `/api/reports` | Signaler un contenu |
 | GET/POST | `/api/groups` | Consulter ou créer un groupe |
 | POST | `/api/groups/{id}/join` | Rejoindre un groupe public |
 | GET | `/api/groups/{id}/posts` | Consulter les posts du groupe |
 | POST | `/api/groups/{id}/posts` | Publier dans un groupe |
+| PUT/DELETE | `/api/groups/{id}` | Modifier ou supprimer un groupe |
+| GET | `/api/groups/{id}/insights` | Consulter les statistiques d’un groupe |
+| GET | `/api/admin/overview` | Consulter le tableau de bord administrateur |
+| GET | `/api/admin/groups` | Consulter l’activité des groupes |
+| GET | `/api/admin/reports` | Consulter les signalements |
 | GET | `/api/notifications` | Consulter les notifications |
 | POST | `/api/notifications/{id}/read` | Marquer une notification comme lue |
 | GET | `/hubs/notifications` | Connexion SignalR |
@@ -219,7 +260,10 @@ La recette doit vérifier au minimum :
 9. contrôle de l’accès aux publications privées ;
 10. réception et lecture d’une notification ;
 11. modification du profil ;
-12. affichage responsive sur mobile et desktop.
+12. affichage responsive sur mobile et desktop ;
+13. refus des routes d’administration à un utilisateur non administrateur ;
+14. signalement d’un contenu et traitement par un administrateur ;
+15. blocage immédiat d’un compte désactivé.
 
 ## 11. Livrables
 
@@ -234,14 +278,13 @@ La recette doit vérifier au minimum :
 
 ## 12. Évolutions recommandées
 
-1. Modifier l’avatar et ajouter une biographie.
+1. Ajouter la réinitialisation du mot de passe oublié.
 2. Ajouter la recherche globale.
-3. Ajouter les relations entre utilisateurs et les suggestions.
-4. Ajouter la messagerie privée temps réel.
-5. Ajouter les rôles d’administration et la modération.
-6. Ajouter les notifications pour commentaires et réactions.
-7. Ajouter les refresh tokens et une gestion de session renforcée.
-8. Déployer l’application et la base de données sur Azure.
+3. Ajouter un calendrier d’événements sociaux.
+4. Ajouter les relations entre utilisateurs et les suggestions.
+5. Ajouter la messagerie privée temps réel.
+6. Ajouter les refresh tokens et une gestion de session renforcée.
+7. Déployer l’application et la base de données sur Azure.
 
 ## 13. Critères d’acceptation
 

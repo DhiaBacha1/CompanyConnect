@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Identity;
 namespace CompanyConnect.Api;
 
 // Makes sure the "Admin" role exists and promotes the emails listed in
-// appsettings ("Admin": { "Emails": [ "you@company.com" ] }).
+// the "Admin:Emails" setting. Keep real addresses in user secrets, not in appsettings.json.
 public static class AdminSeeder
 {
     public static HashSet<string> GetAdminEmails(IConfiguration configuration)

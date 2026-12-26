@@ -51,7 +51,7 @@ public class AuthController(
         });
         await db.SaveChangesAsync(ct);
 
-        // Emails listed in appsettings ("Admin:Emails") become administrators when they register.
+        // Emails listed in the "Admin:Emails" setting become administrators when they register.
         if (AdminSeeder.GetAdminEmails(configuration).Contains(email))
             await users.AddToRoleAsync(identityUser, AppRoles.Admin);
 
