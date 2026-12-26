@@ -4,15 +4,27 @@ import assert from 'node:assert/strict';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5284';
 const browser = await chromium.launch({ channel: 'chrome' });
+const problems = [];
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 
+page.setDefaultTimeout(15000);
+page.on('pageerror', e => problems.push(e.message));
+
 try {
-    await page.goto(`${base}/register`, { waitUntil: 'networkidle' });
-    await page.getByPlaceholder('Display name').fill('Smoke Tester');
-    await page.getByPlaceholder('Email').fill(`smoke-${Date.now()}@example.com`);
-    await page.getByPlaceholder('Password').fill('Smoke-Test-1!');
-    await page.getByPlaceholder('Password').press('Tab');
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.goto(`${base}/register`);
+    const create = page.getByRole('button', { name: 'Create account' });
+    // Until Blazor is connected, typing has no effect: retry until the button is enabled.
+    for (let i = 0; i < 20 && !(await create.isEnabled()); i++) {
+        await page.getByPlaceholder('Display name').fill('');
+        await page.getByPlaceholder('Display name').fill('Smoke Tester');
+        await page.getByPlaceholder('Email').fill('');
+        await page.getByPlaceholder('Email').fill(`smoke-${Date.now()}@example.com`);
+        await page.getByPlaceholder('Password').fill('');
+        await page.getByPlaceholder('Password').fill('Smoke-Test-1!');
+        await page.getByPlaceholder('Password').press('Tab');
+        await page.waitForTimeout(500);
+    }
+    await create.click();
     await page.waitForURL(url => !url.pathname.startsWith('/register'));
 
     await page.getByRole('link', { name: 'Feed', exact: false }).first().click();
@@ -37,8 +49,10 @@ try {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.screenshot({ path: 'search-mobile.png' });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page overflows on mobile');
+    assert.deepEqual(problems, []);
     console.log('Smoke test passed');
 } catch (error) {
+    console.log('Page:', page.url(), problems, (await page.locator('body').innerText()).slice(0, 1500));
     await page.screenshot({ path: 'failure.png' });
     throw error;
 } finally {
