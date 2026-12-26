@@ -117,7 +117,14 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | NOTIF-06 | Afficher un compteur de notifications non lues. | Moyenne | Implémenté |
 | NOTIF-07 | Notifier les mentions et les décisions de modération. | Moyenne | Implémenté |
 
-### 4.6 Administration et modération
+### 4.6 Recherche
+
+| Référence | Exigence | Priorité | État |
+|---|---|---:|---|
+| SEARCH-01 | Rechercher à la fois des personnes, des groupes, des hashtags et des publications. | Moyenne | Implémenté |
+| SEARCH-02 | Exclure les publications masquées et celles des groupes privés dont on n’est pas membre. | Haute | Implémenté |
+
+### 4.7 Administration et modération
 
 | Référence | Exigence | Priorité | État |
 |---|---|---:|---|
@@ -223,6 +230,7 @@ Les relations et suppressions en cascade doivent être configurées pour éviter
 | PUT/DELETE | `/api/profile/avatar` | Changer ou retirer sa photo |
 | POST | `/api/profile/password` | Changer son mot de passe |
 | GET | `/api/people` | Rechercher des collègues |
+| GET | `/api/search?q=` | Rechercher dans toute la plateforme |
 | GET | `/api/posts` | Consulter le fil |
 | POST | `/api/posts` | Publier un message |
 | POST | `/api/posts/compose` | Publier un message avec images |
@@ -279,12 +287,11 @@ La recette doit vérifier au minimum :
 ## 12. Évolutions recommandées
 
 1. Ajouter la réinitialisation du mot de passe oublié.
-2. Ajouter la recherche globale.
-3. Ajouter un calendrier d’événements sociaux.
-4. Ajouter les relations entre utilisateurs et les suggestions.
-5. Ajouter la messagerie privée temps réel.
-6. Ajouter les refresh tokens et une gestion de session renforcée.
-7. Déployer l’application et la base de données sur Azure.
+2. Ajouter un calendrier d’événements sociaux.
+3. Ajouter les relations entre utilisateurs et les suggestions.
+4. Ajouter la messagerie privée temps réel.
+5. Ajouter les refresh tokens et une gestion de session renforcée.
+6. Déployer l’application et la base de données sur Azure.
 
 ## 13. Critères d’acceptation
 

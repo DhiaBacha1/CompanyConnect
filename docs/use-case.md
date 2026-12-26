@@ -31,6 +31,7 @@ flowchart LR
 		Hashtag((Consulter un hashtag))
 		Report((Signaler un contenu))
 		People((Rechercher des collègues))
+		Search((Rechercher dans la plateforme))
 		Comment((Commenter une publication))
 		React((Réagir à une publication))
 		ViewGroups((Consulter les groupes))
@@ -71,6 +72,7 @@ flowchart LR
 	User --> Hashtag
 	User --> Report
 	User --> People
+	User --> Search
 	User --> LeaveGroup
 	Owner -. est un .-> User
 	Owner --> Invite

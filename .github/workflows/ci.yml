@@ -18,3 +18,50 @@ jobs:
       - run: dotnet restore CompanyConnect.slnx
       - run: dotnet build CompanyConnect.slnx --no-restore -c Release
       - run: dotnet test CompanyConnect.slnx --no-build -c Release
+
+  # Starts the real site on SQL Server and uses it in a browser.
+  smoke:
+    runs-on: ubuntu-latest
+    # The SQL password below only protects a throwaway database, deleted with the job.
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Server=localhost,1433;Database=CompanyConnect;User Id=sa;Password=Ci-only-Passw0rd;TrustServerCertificate=True
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Ci-only-Passw0rd
+        ports: ['1433:1433']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: echo "Jwt__Key=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+      - run: dotnet build CompanyConnect.slnx
+      - name: Create the database
+        run: |
+          dotnet tool install --global dotnet-ef
+          for i in $(seq 12); do
+            dotnet ef database update --no-build --project src/CompanyConnect.Infrastructure --startup-project src/CompanyConnect.Api && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Start the API and the site
+        run: |
+          nohup dotnet run --no-build --project src/CompanyConnect.Api --launch-profile http > api.log 2>&1 &
+          nohup dotnet run --no-build --project src/CompanyConnect.Web --launch-profile http > web.log 2>&1 &
+          curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:5279
+          curl -s --retry 30 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:5284
+      - name: Use the site in a browser
+        run: |
+          npm install --no-save --prefix tests/e2e playwright-core@1
+          node tests/e2e/smoke.mjs
+      - if: always()
+        run: cat api.log web.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: '*.png'

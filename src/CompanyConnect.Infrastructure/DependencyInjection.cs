@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using CompanyConnect.Application.Insights;
+using CompanyConnect.Application.Search;
 
 
 namespace CompanyConnect.Infrastructure;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrentUser, AuthenticatedCurrentUser>();
         services.AddScoped<IMentionService, MentionService>();
         services.AddScoped<IGroupInsightsService, GroupInsightsService>();
+        services.AddScoped<ISearchService, SearchService>();
         return services;
     }
 }

@@ -38,6 +38,9 @@ builder.Services.AddHttpClient<CompanyConnect.Web.CommunityApiClient>(c =>
 builder.Services.AddHttpClient<CompanyConnect.Web.InsightsApiClient>(c =>
     c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
     .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.SearchApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
 
 var app = builder.Build();
 

@@ -68,6 +68,10 @@
                 <span class="brand-icon">C</span>
                 <span>CompanyConnect</span>
             </a>
+            @if (AuthTokenStore.IsAuthenticated)
+            {
+                <SearchBox />
+            }
             <div class="d-flex align-items-center gap-2">
                 @if (AuthTokenStore.IsAuthenticated)
                 {

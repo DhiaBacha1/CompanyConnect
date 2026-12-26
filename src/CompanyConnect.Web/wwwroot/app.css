@@ -674,3 +674,16 @@ button.nav-link {
         background: rgba(24, 119, 242, .15);
         font-size: .75rem;
     }
+/* ---- Search ---- */
+.search-box { width: 100%; }
+.app-topbar .search-box { flex: 0 1 340px; margin: 0 16px; }
+.search-section { margin-bottom: 28px; }
+.search-section h2 { margin-bottom: 12px; }
+.search-hit { display: flex; align-items: center; gap: 12px; height: 100%; padding: 14px 16px; color: var(--cc-text); }
+.search-hit:hover { color: var(--cc-text); border-color: #9dc3ff; }
+.search-hit-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.search-hit-text strong, .search-hit-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-hit-text small { color: var(--cc-muted); }
+@media (max-width: 1000px) {
+    .app-topbar .search-box { display: none; }   /* the Search link of the menu replaces it */
+}

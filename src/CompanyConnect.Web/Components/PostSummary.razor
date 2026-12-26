@@ -1,0 +1,45 @@
+@* A read-only post, for lists of results (search, hashtag). *@
+<div class="social-card post-card">
+    <div class="social-card-body">
+        <div class="post-header">
+            <a class="author-link" href="/profile/@Post.AuthorId">
+                <Avatar UserId="@Post.AuthorId" Name="@Post.AuthorName" Class="avatar-sm" />
+            </a>
+            <div class="author-meta">
+                <a class="author-link" href="/profile/@Post.AuthorId"><span class="author-name">@Post.AuthorName</span></a>
+                <span class="post-time">@Post.CreatedAt.ToLocalTime().ToString("g")@(Post.GroupId is null ? "" : " · in a group")</span>
+            </div>
+        </div>
+
+        <p class="post-content"><RichText Text="@Post.Content" Mentions="@(Extras?.Mentions ?? [])" /></p>
+        <PostImages ImageIds="@(Extras?.ImageIds ?? [])" />
+
+        @if (Extras is { Reactions.Count: > 0 })
+        {
+            <div class="reaction-summary">
+                @foreach (var c in Extras.Reactions)
+                {
+                    <span class="reaction-chip" title="@c.Type">@Emoji(c.Type) @c.Count</span>
+                }
+            </div>
+        }
+
+        <a class="btn btn-soft btn-sm" href="@(Post.GroupId is null ? "/feed" : $"/groups/{Post.GroupId}")">
+            @(Post.GroupId is null ? "Open the feed" : "Open the group")
+        </a>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PostDto Post { get; set; } = null!;
+    [Parameter] public PostExtrasDto? Extras { get; set; }
+
+    private static string Emoji(string type) => type switch
+    {
+        "Love" => "❤️",
+        "Celebrate" => "👏",
+        "Insightful" => "💡",
+        "Funny" => "😂",
+        _ => "👍"
+    };
+}

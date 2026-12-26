@@ -1,0 +1,29 @@
+@inject NavigationManager Navigation
+
+<form class="search-box @Class" role="search" action="/search" @onsubmit="Submit" @onsubmit:preventDefault>
+    <input class="form-control" type="search" name="q" aria-label="Search CompanyConnect"
+           placeholder="Search people, groups, posts..." maxlength="@SearchApiClient.MaxLength" @bind="text" />
+</form>
+
+@code {
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public string? Class { get; set; }
+
+    private string text = "";
+    private string lastValue = "";
+
+    // Follow the page's query, without erasing what is being typed when the layout refreshes.
+    protected override void OnParametersSet()
+    {
+        if (Value == lastValue) return;
+        lastValue = Value;
+        text = Value;
+    }
+
+    private void Submit()
+    {
+        var query = text.Trim();
+        if (query.Length > 0)
+            Navigation.NavigateTo($"/search?q={Uri.EscapeDataString(query)}");
+    }
+}

@@ -28,36 +28,7 @@ else
 {
     @foreach (var post in result.Items)
     {
-        <div class="social-card post-card" @key="post.Id">
-            <div class="social-card-body">
-                <div class="post-header">
-                    <a class="author-link" href="/profile/@post.AuthorId">
-                        <Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" />
-                    </a>
-                    <div class="author-meta">
-                        <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
-                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")@(post.GroupId is null ? "" : " · in a group")</span>
-                    </div>
-                </div>
-
-                <p class="post-content"><RichText Text="@post.Content" Mentions="@MentionsOf(post.Id)" /></p>
-                <PostImages ImageIds="@ImagesOf(post.Id)" />
-
-                @if (CountsOf(post.Id).Count > 0)
-                {
-                    <div class="reaction-summary">
-                        @foreach (var c in CountsOf(post.Id))
-                        {
-                            <span class="reaction-chip" title="@c.Type">@Emoji(c.Type) @c.Count</span>
-                        }
-                    </div>
-                }
-
-                <a class="btn btn-soft btn-sm" href="@(post.GroupId is null ? "/feed" : $"/groups/{post.GroupId}")">
-                    @(post.GroupId is null ? "Open the feed" : "Open the group")
-                </a>
-            </div>
-        </div>
+        <PostSummary @key="post.Id" Post="post" Extras="@extras.GetValueOrDefault(post.Id)" />
     }
 
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -81,24 +52,6 @@ else
     private string? error;
 
     private int TotalPages => result is null ? 1 : Math.Max(1, (int)Math.Ceiling(result.Total / (double)PageSize));
-
-    private IReadOnlyList<MentionDto> MentionsOf(Guid postId)
-        => extras.TryGetValue(postId, out var e) ? e.Mentions ?? [] : [];
-
-    private IReadOnlyList<Guid> ImagesOf(Guid postId)
-        => extras.TryGetValue(postId, out var e) ? e.ImageIds : [];
-
-    private IReadOnlyList<ReactionCountDto> CountsOf(Guid postId)
-        => extras.TryGetValue(postId, out var e) ? e.Reactions : [];
-
-    private static string Emoji(string type) => type switch
-    {
-        "Love" => "❤️",
-        "Celebrate" => "👏",
-        "Insightful" => "💡",
-        "Funny" => "😂",
-        _ => "👍"
-    };
 
     // Runs when the page opens, and again when the URL changes to another tag.
     protected override async Task OnParametersSetAsync()

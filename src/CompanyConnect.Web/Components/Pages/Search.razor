@@ -1,0 +1,193 @@
+@page "/search"
+@inject SearchApiClient Api
+@inject PostsApiClient PostsApi
+
+<PageTitle>Search</PageTitle>
+
+<div class="page-heading">
+    <h1>Search</h1>
+    <p>Find people, groups, hashtags and posts.</p>
+</div>
+
+<SearchBox Value="@query" Class="mb-4" />
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+
+@if (loading)
+{
+    <div class="social-card empty-state">Searching...</div>
+}
+else if (results is not null)
+{
+    @if (IsEmpty(results))
+    {
+        <div class="social-card empty-state">Nothing matches “@results.Query”. Try fewer or shorter words.</div>
+    }
+
+    @if (results.People.Items.Count > 0)
+    {
+        <section class="search-section">
+            <h2 class="h5">People <span class="text-muted">@results.People.Total</span></h2>
+            <div class="row g-3">
+                @foreach (var person in results.People.Items)
+                {
+                    <div class="col-md-6 col-xl-4" @key="person.Id">
+                        <a class="social-card search-hit" href="/profile/@person.Id">
+                            <Avatar UserId="@person.Id" Name="@person.DisplayName" />
+                            <span class="search-hit-text">
+                                <strong>@person.DisplayName</strong>
+                                <small>@Subtitle(person)</small>
+                            </span>
+                        </a>
+                    </div>
+                }
+            </div>
+            @if (results.People.Total > results.People.Items.Count)
+            {
+                <p class="text-muted small mt-2 mb-0">Showing the first @results.People.Items.Count. Add a word to narrow it down.</p>
+            }
+        </section>
+    }
+
+    @if (results.Groups.Items.Count > 0)
+    {
+        <section class="search-section">
+            <h2 class="h5">Groups <span class="text-muted">@results.Groups.Total</span></h2>
+            <div class="row g-3">
+                @foreach (var group in results.Groups.Items)
+                {
+                    <div class="col-md-6 col-xl-4" @key="group.Id">
+                        <a class="social-card search-hit" href="/groups/@group.Id">
+                            <span class="search-hit-text">
+                                <strong>@group.Name</strong>
+                                <small>@group.MemberCount @(group.MemberCount == 1 ? "member" : "members")@(group.IsMember ? " · joined" : "")</small>
+                            </span>
+                            <span class="badge @(group.IsPublic ? "badge-public" : "badge-private")">@(group.IsPublic ? "Public" : "Private")</span>
+                        </a>
+                    </div>
+                }
+            </div>
+            @if (results.Groups.Total > results.Groups.Items.Count)
+            {
+                <p class="text-muted small mt-2 mb-0">Showing the first @results.Groups.Items.Count. Add a word to narrow it down.</p>
+            }
+        </section>
+    }
+
+    @if (results.Tags.Count > 0)
+    {
+        <section class="search-section">
+            <h2 class="h5">Hashtags</h2>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var t in results.Tags)
+                {
+                    <a class="hashtag-chip" href="/tag/@Uri.EscapeDataString(t.Tag)">#@t.Tag <span class="count">@t.Count</span></a>
+                }
+            </div>
+        </section>
+    }
+
+    @if (results.Posts.Total > 0)
+    {
+        <section class="search-section">
+            <h2 class="h5">Posts <span class="text-muted">@results.Posts.Total</span></h2>
+            @foreach (var post in results.Posts.Items)
+            {
+                <PostSummary @key="post.Id" Post="post" Extras="@extras.GetValueOrDefault(post.Id)" />
+            }
+
+            @if (TotalPages > 1)
+            {
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="text-muted small">Page @page of @TotalPages</span>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-soft btn-sm" disabled="@(page <= 1)" @onclick="() => LoadAsync(page - 1)">Previous</button>
+                        <button class="btn btn-soft btn-sm" disabled="@(page >= TotalPages)" @onclick="() => LoadAsync(page + 1)">Next</button>
+                    </div>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private const int PageSize = 10;
+
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+
+    private string query = "";
+    private SearchResultsDto? results;
+    private Dictionary<Guid, PostExtrasDto> extras = [];
+    private int page = 1;
+    private int request;
+    private bool loading;
+    private string? error;
+
+    private int TotalPages => results is null ? 1 : Math.Max(1, (int)Math.Ceiling(results.Posts.Total / (double)PageSize));
+
+    private static bool IsEmpty(SearchResultsDto r)
+        => r.People.Total + r.Groups.Total + r.Tags.Count + r.Posts.Total == 0;
+
+    private static string Subtitle(PersonDto person)
+    {
+        var parts = new[] { person.JobTitle, person.Department }.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+        return parts.Count > 0 ? string.Join(" · ", parts) : person.Email;
+    }
+
+    // Runs when the page opens, and again when the URL changes to another search.
+    protected override async Task OnParametersSetAsync()
+    {
+        var next = (Q ?? "").Trim();
+        if (next == query) return;
+        query = next;
+        results = null;
+        await LoadAsync(1);
+    }
+
+    private async Task LoadAsync(int target)
+    {
+        var current = ++request;   // an answer to an older search must not replace a newer one
+        error = null;
+        if (query.Length is < SearchApiClient.MinLength or > SearchApiClient.MaxLength)
+        {
+            loading = false;
+            if (query.Length > 0)
+                error = $"Type between {SearchApiClient.MinLength} and {SearchApiClient.MaxLength} characters.";
+            return;
+        }
+
+        loading = results is null;
+        try
+        {
+            var found = await Api.SearchAsync(query, target, PageSize);
+            var foundExtras = found is { Posts.Items.Count: > 0 }
+                ? await PostsApi.GetExtrasAsync(found.Posts.Items.Select(p => p.Id))
+                : [];
+            if (current != request) return;
+            results = found;
+            extras = foundExtras;
+            page = target;
+        }
+        catch (HttpRequestException ex) when (current == request)
+        {
+            error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "Your session has expired. Please sign in again.",
+                System.Net.HttpStatusCode.BadRequest => "This search is too short.",
+                null => "Cannot reach the API. Is it running?",
+                _ => "The search failed. Please try again."
+            };
+        }
+        catch (HttpRequestException)
+        {
+            // An older search failed: the newer one decides what is shown.
+        }
+        finally
+        {
+            if (current == request) loading = false;
+        }
+    }
+}
