@@ -77,14 +77,14 @@
                 {
                     <a class="d-flex align-items-center gap-2 author-link" href="/profile">
                         <Avatar UserId="@(AuthTokenStore.UserId ?? Guid.Empty)" Name="@AuthTokenStore.DisplayName" Class="avatar-sm" />
-                        <span class="small">@(AuthTokenStore.DisplayName ?? "there")</span>
+                        <span class="small topbar-extra">@(AuthTokenStore.DisplayName ?? "there")</span>
                     </a>
                 }
-                <a class="btn btn-soft btn-sm" href="/notifications">Notifications</a>
+                <a class="btn btn-soft btn-sm topbar-extra" href="/notifications">Notifications</a>
                 <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
                 @if (AuthTokenStore.IsAuthenticated)
                 {
-                    <button class="btn btn-outline-secondary btn-sm" @onclick="LogoutAsync">Log out</button>
+                    <button class="btn btn-outline-secondary btn-sm topbar-extra" @onclick="LogoutAsync">Log out</button>
                 }
             </div>
         </div>

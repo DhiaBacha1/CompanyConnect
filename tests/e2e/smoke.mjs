@@ -48,7 +48,16 @@ try {
 
     await page.setViewportSize({ width: 390, height: 800 });
     await page.screenshot({ path: 'search-mobile.png' });
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the page overflows on mobile');
+    const tooWide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] :
+        [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth)
+            .map(e => `${e.tagName}.${e.className}`));
+    assert.deepEqual(tooWide, [], 'the page overflows on mobile');
+
+    // On a phone, the menu link leads to the search page.
+    await page.locator('.nav-link', { hasText: 'Search' }).click();
+    await page.locator('.app-main').getByRole('searchbox').fill('travel ready');
+    await page.locator('.app-main').getByRole('searchbox').press('Enter');
+    await page.locator('.search-section .post-card', { hasText: 'travel budget' }).first().waitFor();
     assert.deepEqual(problems, []);
     console.log('Smoke test passed');
 } catch (error) {

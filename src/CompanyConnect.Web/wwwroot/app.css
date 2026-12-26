@@ -134,6 +134,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 750; letter-spacing: -.02em; }
 @media (max-width: 520px) {
     .app-topbar-inner { padding: 0 14px; }
     .brand-mark span:last-child { display: none; }
+    .topbar-extra { display: none; }   /* also in the menu */
     .app-main { padding: 16px 10px 32px; }
     .social-card { border-radius: 13px; }
     .social-card-body { padding: 15px; }
