@@ -125,9 +125,9 @@ public sealed class UnreadCounters
     {
         this.notifications = notifications;
         this.chat = chat;
-        live.NotificationReceived += _ => _ = RefreshNotificationsAsync();
-        live.MessageChanged += (_, _) => _ = RefreshConversationsAsync();
-        live.MessagesRead += (_, reader, _) =>
+        live.NotificationReceived += notification => _ = RefreshNotificationsAsync();
+        live.MessageChanged += (message, isNew) => _ = RefreshConversationsAsync();
+        live.MessagesRead += (conversation, reader, at) =>
         {
             if (reader == auth.UserId) _ = RefreshConversationsAsync();
         };
