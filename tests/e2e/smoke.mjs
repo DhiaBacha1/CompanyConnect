@@ -231,6 +231,13 @@ try {
     await theirs.getByPlaceholder('Aa').press('Enter');
     await mine.locator('.chat-row:not(.is-mine)', { hasText: 'Yes' }).waitFor();
 
+    // Fast typing keeps every letter, and a draft survives minimizing the window.
+    await mine.getByPlaceholder('Aa').pressSequentially('A draft typed quickly', { delay: 5 });
+    await mine.getByRole('button', { name: 'Minimize' }).click();
+    await page.locator('.chat-minimized').click();
+    await page.waitForFunction(() => document.querySelector('.chat-window textarea')?.value === 'A draft typed quickly');
+    await mine.getByPlaceholder('Aa').fill('');
+
     // Reaction, photo, unsend.
     await mine.locator('.chat-row', { hasText: 'Yes' }).hover();
     await mine.locator('.chat-row', { hasText: 'Yes' }).getByRole('button', { name: 'React or unsend' }).click();

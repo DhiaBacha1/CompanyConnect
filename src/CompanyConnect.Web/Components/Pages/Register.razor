@@ -53,7 +53,8 @@
         try
         {
             error = await Auth.RegisterAsync(email, password, displayName);
-            if (error is null) Navigation.NavigateTo("/groups");
+            // A full reload: nothing of a previous session may survive in this tab.
+            if (error is null) Navigation.NavigateTo("/groups", forceLoad: true);
         }
         catch (HttpRequestException)
         {

@@ -5,12 +5,12 @@
     @if (Multiline)
     {
         <textarea class="@CssClass" rows="@Rows" maxlength="@MaxLength" placeholder="@Placeholder"
-                  value="@Value" @oninput="OnInputAsync"></textarea>
+                  @bind:get="Value" @bind:set="OnInputAsync" @bind:event="oninput"></textarea>
     }
     else
     {
         <input class="@CssClass" maxlength="@MaxLength" placeholder="@Placeholder"
-               value="@Value" @oninput="OnInputAsync" @onkeydown="OnKeyAsync" />
+               @bind:get="Value" @bind:set="OnInputAsync" @bind:event="oninput" @onkeydown="OnKeyAsync" />
     }
 
     @if (suggestions.Count > 0)
@@ -63,9 +63,9 @@
         return query.Length >= 2 ? query : null;
     }
 
-    private async Task OnInputAsync(ChangeEventArgs e)
+    private async Task OnInputAsync(string? typed)
     {
-        Value = e.Value?.ToString() ?? "";
+        Value = typed ?? "";
         await ValueChanged.InvokeAsync(Value);
 
         debounce?.Cancel();

@@ -60,7 +60,8 @@ public class ChatApiClient(HttpClient http)
         return error is null ? (await response.Content.ReadFromJsonOrDefaultAsync<ChatMessageDto>(), null) : (null, error);
     }
 
-    public async Task MarkReadAsync(Guid id) => await http.PostAsync($"api/conversations/{id}/read", null);
+    public async Task MarkReadAsync(Guid id, Guid upTo)
+        => await http.PostAsync($"api/conversations/{id}/read?upTo={upTo}", null);
 
     // These two return null on success, or an error message.
 
@@ -111,8 +112,22 @@ public sealed class ChatWindows(ChatApiClient api, NavigationManager navigation,
 
     public bool IsMessagesPage => navigation.ToBaseRelativePath(navigation.Uri).StartsWith("messages", StringComparison.OrdinalIgnoreCase);
 
-    public bool IsVisible(Guid conversationId)
-        => OnPage == conversationId || (!IsMessagesPage && open.Any(w => w.Conversation.Id == conversationId && !w.Minimized));
+    // On a small screen the windows are hidden, even when they are open.
+    public async Task<bool> IsVisibleAsync(Guid conversationId)
+        => OnPage == conversationId
+            || (!IsMessagesPage && open.Any(w => w.Conversation.Id == conversationId && !w.Minimized) && await HasRoomAsync());
+
+    // What was typed and not sent, kept when a window is closed, minimized or moved to the Messages page.
+    private readonly Dictionary<Guid, (string Text, ImageUpload? Photo)> drafts = [];
+
+    public (string Text, ImageUpload? Photo) GetDraft(Guid conversationId)
+        => drafts.TryGetValue(conversationId, out var draft) ? draft : ("", null);
+
+    public void SaveDraft(Guid conversationId, string text, ImageUpload? photo)
+    {
+        if (text.Length == 0 && photo is null) drafts.Remove(conversationId);
+        else drafts[conversationId] = (text, photo);
+    }
 
     public ValueTask<bool> HasRoomAsync() => js.InvokeAsync<bool>("connectUi.hasRoomForChat");
 

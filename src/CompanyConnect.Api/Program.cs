@@ -114,6 +114,6 @@ app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });   // the process answers
 app.MapHealthChecks("/health/ready");                                                     // and the database too
-app.MapHub<NotificationsHub>("/hubs/notifications");
+app.MapHub<NotificationsHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();

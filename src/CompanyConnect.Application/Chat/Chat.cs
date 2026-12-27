@@ -6,7 +6,7 @@ public record ConversationDto(
     Guid Id,
     Guid OtherId,
     string OtherName,
-    bool OtherOnline,
+    bool OtherOnline,              // only once somebody has written
     bool CanReply,                 // false when the other account was deactivated
     DateTime? OtherReadAt,
     int Unread,
@@ -38,7 +38,7 @@ public interface IChatService
     Task<ChatMessageDto> SendAsync(Guid conversationId, string? text, UploadedImage? image, CancellationToken ct = default);
     Task UnsendAsync(Guid messageId, CancellationToken ct = default);
     Task ReactAsync(Guid messageId, string? emoji, CancellationToken ct = default);   // null removes the reaction
-    Task MarkReadAsync(Guid conversationId, CancellationToken ct = default);
+    Task MarkReadAsync(Guid conversationId, Guid upTo, CancellationToken ct = default);
     Task<PostImageFile> GetImageAsync(Guid messageId, CancellationToken ct = default);
 }
 
@@ -53,6 +53,12 @@ public interface IChatPublisher
 public interface IPresence
 {
     bool IsOnline(Guid userId);
+}
+
+// The pages a person has open right now.
+public interface ILiveSessions
+{
+    void Close(Guid userId);
 }
 
 public static class ChatRules

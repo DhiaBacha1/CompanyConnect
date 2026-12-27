@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<IChatService, ChatService>();
         services.AddScoped<IChatPublisher, SignalRChatPublisher>();
         services.AddSingleton<PresenceTracker>();
+        services.AddSingleton<ILiveSessions>(provider => provider.GetRequiredService<PresenceTracker>());
         services.AddSingleton<IPresence>(provider => provider.GetRequiredService<PresenceTracker>());
         services.AddScoped<IEngagementAnalyticsService, EngagementAnalyticsService>();
         return services;

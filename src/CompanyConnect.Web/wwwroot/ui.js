@@ -19,7 +19,8 @@ window.connectUi = {
 
     // ---- Chat ----
     hasRoomForChat: () => innerWidth > 850,
-    isVisible: () => document.visibilityState === "visible",
+    // In front, and not hidden by the layout (the windows are, on small screens).
+    isVisible: element => document.visibilityState === "visible" && !!element?.getClientRects().length,
 
     // Enter sends, Shift+Enter starts a line. On a phone, Enter always starts a line.
     chat(root, component) {

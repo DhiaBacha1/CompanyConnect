@@ -189,21 +189,20 @@ public sealed class ChatService(
         await PublishAsync(messageId, members, isNew: false, ct);
     }
 
-    public async Task MarkReadAsync(Guid conversationId, CancellationToken ct = default)
+    // upTo: the last message on the reader's screen. One that has just arrived stays unread.
+    public async Task MarkReadAsync(Guid conversationId, Guid upTo, CancellationToken ct = default)
     {
         var members = await GetMembersAsync(conversationId, ct);
         var me = currentUser.UserId;
-        var latest = await db.ChatMessages.Where(m => m.ConversationId == conversationId)
-            .MaxAsync(m => (DateTime?)m.SentAt, ct);
-        if (latest is null)
-            return;
+        var latest = await db.ChatMessages.Where(m => m.ConversationId == conversationId && m.Id == upTo)
+            .Select(m => (DateTime?)m.SentAt).FirstOrDefaultAsync(ct) ?? throw MessageNotFound();
 
         var updated = await db.ConversationMembers
             .Where(m => m.ConversationId == conversationId && m.UserId == me
                 && (m.LastReadAt == null || m.LastReadAt < latest))
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadAt, latest), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadAt, (DateTime?)latest), ct);
         if (updated > 0)
-            await publisher.ReadAsync(members, conversationId, me, latest.Value, ct);
+            await publisher.ReadAsync(members, conversationId, me, latest, ct);
     }
 
     public async Task<PostImageFile> GetImageAsync(Guid messageId, CancellationToken ct = default)
@@ -262,7 +261,7 @@ public sealed class ChatService(
             r.Id,
             r.Other!.UserId,
             r.Other.DisplayName,
-            presence.IsOnline(r.Other.UserId),
+            r.LastMessageId is not null && presence.IsOnline(r.Other.UserId),
             !deactivated.Contains(r.Other.UserId),
             r.Other.LastReadAt,
             unread.GetValueOrDefault(r.Id),

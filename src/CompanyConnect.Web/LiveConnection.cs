@@ -9,6 +9,7 @@ public sealed class LiveConnection : IAsyncDisposable
     private readonly HubConnection connection;
     private readonly CancellationTokenSource closing = new();
     private bool started;
+    private Guid? owner;   // the person this connection was opened for
 
     public event Action<NotificationDto>? NotificationReceived;
     public event Action<ChatMessageDto, bool>? MessageChanged;      // bool: a new message, not an update
@@ -31,6 +32,7 @@ public sealed class LiveConnection : IAsyncDisposable
         // so that the API calls they trigger carry the user's token.
         void Raise(Action action)
         {
+            if (auth.UserId != owner) return;   // signed out, or somebody else: not their messages
             accessor.Services = services;
             action();
         }
@@ -40,6 +42,21 @@ public sealed class LiveConnection : IAsyncDisposable
         connection.On<Guid, Guid, DateTime>("ChatRead", (c, u, at) => Raise(() => MessagesRead?.Invoke(c, u, at)));
         connection.On<Guid, Guid>("ChatTyping", (c, u) => Raise(() => Typing?.Invoke(c, u)));
         connection.On<Guid, bool>("PresenceChanged", (u, online) => Raise(() => PresenceChanged?.Invoke(u, online)));
+        // The server ended the connection: try again, unless the page is closing.
+        connection.Closed += async _ =>
+        {
+            started = false;
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(10), closing.Token);
+                await StartAsync();
+                if (IsConnected) Raise(() => Reconnected?.Invoke());
+            }
+            catch (OperationCanceledException)
+            {
+                // closing
+            }
+        };
         connection.Reconnected += _ =>
         {
             Raise(() => Reconnected?.Invoke());
@@ -52,6 +69,7 @@ public sealed class LiveConnection : IAsyncDisposable
     {
         if (started || !auth.IsAuthenticated) return;
         started = true;
+        owner = auth.UserId;
         while (!closing.IsCancellationRequested)
         {
             try

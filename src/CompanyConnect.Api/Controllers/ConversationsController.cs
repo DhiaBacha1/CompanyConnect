@@ -50,10 +50,10 @@ public class ConversationsController(IChatService chat) : ControllerBase
         });
 
     [HttpPost("{id:guid}/read")]
-    public Task<IActionResult> Read(Guid id, CancellationToken ct)
+    public Task<IActionResult> Read(Guid id, [FromQuery] Guid upTo, CancellationToken ct)
         => this.RunAsync(async () =>
         {
-            await chat.MarkReadAsync(id, ct);
+            await chat.MarkReadAsync(id, upTo, ct);
             return NoContent();
         });
 

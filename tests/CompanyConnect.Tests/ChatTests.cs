@@ -58,7 +58,7 @@ public sealed class ChatTests : IDisposable
             () => Chat(eve).GetConversationAsync(id),
             () => Chat(eve).GetMessagesAsync(id, null, 30),
             () => Chat(eve).SendAsync(id, "Hi", null),
-            () => Chat(eve).MarkReadAsync(id),
+            () => Chat(eve).MarkReadAsync(id, message.Id),
             () => Chat(eve).ReactAsync(message.Id, "👍"),
             () => Chat(eve).UnsendAsync(message.Id),
             () => Chat(eve).GetImageAsync(message.Id)
@@ -80,12 +80,17 @@ public sealed class ChatTests : IDisposable
         Assert.Equal((1, 0), (await Chat(bob).CountUnreadAsync(), await Chat(ann).CountUnreadAsync()));
         Assert.Equal(2, (await Chat(bob).GetConversationAsync(id)).Unread);
 
-        await Chat(bob).MarkReadAsync(id);
-        await Chat(bob).MarkReadAsync(id);
+        var messages = (await Chat(bob).GetMessagesAsync(id, null, 10)).Messages;
+        await Chat(bob).MarkReadAsync(id, messages[0].Id);
+        Assert.Equal(1, (await Chat(bob).GetConversationAsync(id)).Unread);   // the second is not on the screen yet
+
+        var last = messages[1];
+        await Chat(bob).MarkReadAsync(id, last.Id);
+        await Chat(bob).MarkReadAsync(id, last.Id);
+        await Chat(bob).MarkReadAsync(id, messages[0].Id);
 
         Assert.Equal(0, await Chat(bob).CountUnreadAsync());
-        Assert.Equal(1, sent.Reads);
-        var last = (await Chat(ann).GetMessagesAsync(id, null, 1)).Messages.Single();
+        Assert.Equal(2, sent.Reads);
         Assert.Equal(last.SentAt, (await Chat(ann).GetConversationAsync(id)).OtherReadAt);
     }
 
@@ -166,13 +171,28 @@ public sealed class ChatTests : IDisposable
     [Fact]
     public void Presence_LastsUntilTheLastTabCloses()
     {
-        Assert.True(presence.Connect(ann.Id));
-        Assert.False(presence.Connect(ann.Id));
-        Assert.False(presence.Disconnect(ann.Id));
+        var closed = 0;
+        Assert.True(presence.Connect(ann.Id, "1", () => closed++));
+        Assert.False(presence.Connect(ann.Id, "2", () => closed++));
+        presence.Close(ann.Id);
+        presence.Close(bob.Id);
+        Assert.Equal(2, closed);   // a deactivated account loses all its tabs
+        Assert.False(presence.Disconnect(ann.Id, "1"));
         Assert.True(presence.IsOnline(ann.Id));
-        Assert.True(presence.Disconnect(ann.Id));
+        Assert.True(presence.Disconnect(ann.Id, "2"));
         Assert.False(presence.IsOnline(ann.Id));
-        Assert.False(presence.Disconnect(ann.Id));
+        Assert.False(presence.Disconnect(ann.Id, "2"));
+    }
+
+    [Fact]
+    public async Task Presence_IsHiddenUntilSomebodyWrites()
+    {
+        presence.Connect(bob.Id, "1", () => { });
+        var id = (await Chat(ann).OpenAsync(bob.Id)).Id;
+        Assert.False((await Chat(ann).GetConversationAsync(id)).OtherOnline);
+
+        await SendAsync(ann, id, "Hello");
+        Assert.True((await Chat(ann).GetConversationAsync(id)).OtherOnline);
     }
 
     private async Task SendAsync(User from, Guid conversationId, string text)

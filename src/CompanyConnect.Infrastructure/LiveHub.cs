@@ -2,60 +2,68 @@ using CompanyConnect.Application.Chat;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace CompanyConnect.Infrastructure;
 
 // Who has the site open right now. Kept in memory: it only knows the people connected to this instance.
-public sealed class PresenceTracker : IPresence
+public sealed class PresenceTracker : IPresence, ILiveSessions
 {
     private readonly Lock gate = new();
-    private readonly Dictionary<Guid, int> connections = [];
+    private readonly Dictionary<Guid, Dictionary<string, Action>> people = [];   // connection id -> how to close it
 
     public bool IsOnline(Guid userId)
     {
-        lock (gate) return connections.ContainsKey(userId);
+        lock (gate) return people.ContainsKey(userId);
     }
 
     // True for the first open tab.
-    public bool Connect(Guid userId)
+    public bool Connect(Guid userId, string connectionId, Action close)
     {
         lock (gate)
         {
-            connections[userId] = connections.GetValueOrDefault(userId) + 1;
-            return connections[userId] == 1;
+            if (!people.TryGetValue(userId, out var connections))
+                people[userId] = connections = [];
+            connections[connectionId] = close;
+            return connections.Count == 1;
         }
     }
 
     // True when the last tab closes.
-    public bool Disconnect(Guid userId)
+    public bool Disconnect(Guid userId, string connectionId)
     {
         lock (gate)
-        {
-            if (!connections.TryGetValue(userId, out var count)) return false;
-            if (count > 1)
-            {
-                connections[userId] = count - 1;
-                return false;
-            }
-            return connections.Remove(userId);
-        }
+            return people.TryGetValue(userId, out var connections)
+                && connections.Remove(connectionId)
+                && connections.Count == 0
+                && people.Remove(userId);
+    }
+
+    // A deactivated account must stop receiving updates at once, not when its pages are closed.
+    public void Close(Guid userId)
+    {
+        List<Action> open;
+        lock (gate)
+            open = people.TryGetValue(userId, out var connections) ? [.. connections.Values] : [];
+        foreach (var close in open) close();
     }
 }
 
 // One live connection per open page, for the notifications and the private messages.
 [Authorize]
-public sealed class NotificationsHub(PresenceTracker presence, AppDbContext db) : Hub
+public sealed class NotificationsHub(
+    PresenceTracker presence, AppDbContext db, ILogger<NotificationsHub> logger) : Hub
 {
     public override async Task OnConnectedAsync()
     {
-        if (UserId is { } userId && presence.Connect(userId))
+        if (UserId is { } userId && presence.Connect(userId, Context.ConnectionId, Context.Abort))
             await TellPartnersAsync(userId, online: true);
         await base.OnConnectedAsync();
     }
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        if (UserId is { } userId && presence.Disconnect(userId))
+        if (UserId is { } userId && presence.Disconnect(userId, Context.ConnectionId))
             await TellPartnersAsync(userId, online: false);
         await base.OnDisconnectedAsync(exception);
     }
@@ -72,11 +80,25 @@ public sealed class NotificationsHub(PresenceTracker presence, AppDbContext db) 
 
     private Guid? UserId => Guid.TryParse(Context.UserIdentifier, out var id) ? id : null;
 
-    // Only the people who already talk with this user learn that they are online.
+    // Only the people who exchanged messages with this user learn that they are online:
+    // opening an empty conversation is not enough.
     private async Task TellPartnersAsync(Guid userId, bool online)
     {
+        try
+        {
+            await SendPresenceAsync(userId, online);
+        }
+        catch (Exception ex)
+        {
+            // Presence is a detail: a slow database must not refuse the connection.
+            logger.LogWarning(ex, "Could not announce the presence of a user.");
+        }
+    }
+
+    private async Task SendPresenceAsync(Guid userId, bool online)
+    {
         var partners = await db.ConversationMembers
-            .Where(m => m.UserId != userId && db.ConversationMembers
+            .Where(m => m.UserId != userId && m.Conversation!.LastMessageAt != null && db.ConversationMembers
                 .Any(x => x.ConversationId == m.ConversationId && x.UserId == userId))
             .Select(m => m.UserId)
             .Distinct()

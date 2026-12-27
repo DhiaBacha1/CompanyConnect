@@ -69,7 +69,7 @@
                 StateHasChanged();
                 return;
             }
-            if (message.SenderId == Auth.UserId || Windows.IsVisible(message.ConversationId)) return;
+            if (message.SenderId == Auth.UserId || await Windows.IsVisibleAsync(message.ConversationId)) return;
             alert = message;
             StateHasChanged();
             await Task.Delay(TimeSpan.FromSeconds(7));

@@ -1,6 +1,7 @@
 @implements IAsyncDisposable
 @inject ChatApiClient Api
 @inject LiveConnection Live
+@inject ChatWindows Windows
 @inject AuthTokenStore Auth
 @inject IJSRuntime JS
 
@@ -11,7 +12,7 @@
             <span class="chat-avatar @(online ? "is-online" : "")"><Avatar UserId="@Conversation.OtherId" Name="@Conversation.OtherName" Class="avatar-sm" /></span>
             <span class="search-hit-text">
                 <strong>@Conversation.OtherName</strong>
-                <small>@(online ? "Active now" : "Offline")</small>
+                <small>@(online ? "Active now" : messages is { Count: > 0 } ? "Offline" : "")</small>
             </span>
         </a>
         @HeaderEnd
@@ -139,7 +140,7 @@
         {
             <div class="chat-attachment">
                 <span class="text-truncate">📷 @photo.FileName</span>
-                <button type="button" class="link-action link-danger" @onclick="() => photo = null">Remove</button>
+                <button type="button" class="link-action link-danger" @onclick="RemovePhoto">Remove</button>
             </div>
         }
         @if (emojiOpen)
@@ -147,7 +148,7 @@
             <div class="chat-emojis" role="group" aria-label="Emojis">
                 @foreach (var emoji in ComposerEmojis)
                 {
-                    <button type="button" class="reaction-option" @onclick="() => draft += emoji">@emoji</button>
+                    <button type="button" class="reaction-option" @onclick="() => AddEmoji(emoji)">@emoji</button>
                 }
             </div>
         }
@@ -159,7 +160,7 @@
             </label>
             <button type="button" class="chat-tool" aria-label="Emojis" aria-expanded="@(emojiOpen ? "true" : "false")" @onclick="() => emojiOpen = !emojiOpen">☺</button>
             <textarea class="form-control" rows="1" maxlength="2000" placeholder="Aa" aria-label="@($"Message to {Conversation.OtherName}")"
-                      @ref="input" value="@draft" @oninput="OnInput"></textarea>
+                      @bind="draft" @bind:event="oninput" @bind:after="OnTyped"></textarea>
             @if (CanSend)
             {
                 <button type="button" class="chat-send" @key="@("send")" aria-label="Send" disabled="@sending" @onclick="SendAsync">
@@ -187,9 +188,9 @@
 
     private ElementReference root;
     private ElementReference scroll;
-    private ElementReference input;
     private DotNetObjectReference<ChatThread>? self;
     private List<ChatMessageDto>? messages;
+    private List<ChatMessageDto>? arrivals;   // received while the list is being loaded
     private ImageUpload? photo;
     private ScrollTo pendingScroll;
     private string draft = "";
@@ -217,6 +218,7 @@
     {
         online = Conversation.OtherOnline;
         readAt = Conversation.OtherReadAt;
+        (draft, photo) = Windows.GetDraft(Conversation.Id);
         Live.MessageChanged += OnMessageChanged;
         Live.MessagesRead += OnMessagesRead;
         Live.Typing += OnTyping;
@@ -253,11 +255,13 @@
 
     private async Task LoadAsync()
     {
+        var received = arrivals = [];
         try
         {
             var page = await Api.GetMessagesAsync(Conversation.Id);
             messages = page?.Messages ?? [];
             hasMore = page?.HasMore ?? false;
+            foreach (var message in received) Apply(message);
             error = null;
             pendingScroll = ScrollTo.End;
             await MarkReadAsync();
@@ -265,6 +269,25 @@
         catch (HttpRequestException ex)
         {
             error = Describe(ex);
+        }
+        finally
+        {
+            if (ReferenceEquals(arrivals, received)) arrivals = null;
+        }
+    }
+
+    // Read receipts and presence, which may have moved while we were not listening.
+    private async Task RefreshStateAsync()
+    {
+        try
+        {
+            if (await Api.GetConversationAsync(Conversation.Id) is not { } fresh) return;
+            online = fresh.OtherOnline;
+            readAt = fresh.OtherReadAt;
+        }
+        catch (HttpRequestException)
+        {
+            // keep what we know
         }
     }
 
@@ -299,8 +322,10 @@
         if (disposed || messages is not { Count: > 0 }) return;
         try
         {
-            if (await JS.InvokeAsync<bool>("connectUi.isVisible"))
-                await Api.MarkReadAsync(Conversation.Id);
+            // Up to the last message on the screen, not to whatever has just arrived.
+            var last = messages[^1].Id;
+            if (await JS.InvokeAsync<bool>("connectUi.isVisible", root))
+                await Api.MarkReadAsync(Conversation.Id, last);
         }
         catch (Exception ex) when (ex is HttpRequestException or JSDisconnectedException or TaskCanceledException)
         {
@@ -317,7 +342,9 @@
         if (message.ConversationId != Conversation.Id) return;
         _ = InvokeAsync(async () =>
         {
+            arrivals?.Add(message);
             Apply(message);
+            if (isNew && messages?.Count == 1) await RefreshStateAsync();
             if (isNew && message.SenderId != Auth.UserId)
             {
                 typing = false;
@@ -382,6 +409,7 @@
     private void OnReconnected() => _ = InvokeAsync(async () =>
     {
         await LoadAsync();
+        await RefreshStateAsync();
         StateHasChanged();
     });
 
@@ -389,12 +417,24 @@
     //  Writing
     // =====================================================================
 
-    private void OnInput(ChangeEventArgs e)
+    private void OnTyped()
     {
-        draft = e.Value?.ToString() ?? "";
+        Windows.SaveDraft(Conversation.Id, draft, photo);
         if (draft.Length == 0 || DateTime.UtcNow - lastTypingSent < TimeSpan.FromSeconds(3)) return;
         lastTypingSent = DateTime.UtcNow;
         _ = Live.SendTypingAsync(Conversation.Id);
+    }
+
+    private void AddEmoji(string emoji)
+    {
+        draft += emoji;
+        Windows.SaveDraft(Conversation.Id, draft, photo);
+    }
+
+    private void RemovePhoto()
+    {
+        photo = null;
+        Windows.SaveDraft(Conversation.Id, draft, photo);
     }
 
     private async Task PickPhotoAsync(InputFileChangeEventArgs e)
@@ -412,6 +452,7 @@
             await using var stream = e.File.OpenReadStream(maxBytes);
             await stream.CopyToAsync(buffer);
             photo = new ImageUpload(e.File.Name, e.File.ContentType, buffer.ToArray());
+            Windows.SaveDraft(Conversation.Id, draft, photo);
         }
         catch (IOException)
         {
@@ -443,18 +484,28 @@
             var (message, problem) = await Api.SendAsync(Conversation.Id, text, image);
             if (message is not null) Apply(message);
             error = problem;
+            if (message is not null && messages?.Count == 1) await RefreshStateAsync();   // now we may see each other online
         }
         catch (HttpRequestException ex)
         {
             error = Describe(ex);
         }
+        catch (TaskCanceledException)
+        {
+            error = "The server took too long. Check whether the message was sent before trying again.";
+        }
         finally
         {
             sending = false;
         }
-        if (error is null) return;
+        if (error is null)
+        {
+            Windows.SaveDraft(Conversation.Id, draft, photo);
+            return;
+        }
         draft = draft.Length == 0 ? savedDraft : draft;   // nothing is lost when it fails
         photo ??= savedPhoto;
+        Windows.SaveDraft(Conversation.Id, draft, photo);
     }
 
     private void ToggleMenu(Guid messageId) => menuFor = menuFor == messageId ? null : messageId;

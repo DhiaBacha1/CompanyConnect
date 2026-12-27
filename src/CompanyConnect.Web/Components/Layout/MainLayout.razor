@@ -10,6 +10,7 @@
     {
         if (firstRender)
         {
+            Counters.Changed += OnCountersChanged;
             await AuthTokenStore.RestoreAsync();
             await AuthTokenStore.ClearPersistentAsync();
             await InvokeAsync(StateHasChanged);
@@ -18,7 +19,6 @@
                 Navigation.NavigateTo("/login");
                 return;
             }
-            Counters.Changed += OnCountersChanged;
         }
         if (!countersLoaded && AuthTokenStore.IsAuthenticated)
         {

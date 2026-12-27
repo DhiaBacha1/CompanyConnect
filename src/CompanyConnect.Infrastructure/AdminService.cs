@@ -1,4 +1,5 @@
-﻿using CompanyConnect.Application.Admin;
+﻿using CompanyConnect.Application.Chat;
+using CompanyConnect.Application.Admin;
 using CompanyConnect.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,8 @@ namespace CompanyConnect.Infrastructure;
 public sealed class AdminService(
     AppDbContext db,
     UserManager<ApplicationUser> users,
-    RoleManager<IdentityRole<Guid>> roles) : IAdminService
+    RoleManager<IdentityRole<Guid>> roles,
+    ILiveSessions sessions) : IAdminService
 {
     public async Task<AdminOverviewDto> GetOverviewAsync(int days, CancellationToken ct = default)
     {
@@ -274,6 +276,8 @@ public sealed class AdminService(
 
         if (!result.Succeeded)
             throw new ArgumentException(string.Join(" ", result.Errors.Select(e => e.Description)));
+        if (!isActive)
+            sessions.Close(userId);   // the API already refuses their requests; end the live updates too
     }
 
     public async Task SetAdminAsync(Guid userId, bool isAdmin, CancellationToken ct = default)
