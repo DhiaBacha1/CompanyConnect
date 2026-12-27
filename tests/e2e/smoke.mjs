@@ -59,6 +59,8 @@ try {
 
     // On a phone, the menu link leads to the search page.
     await page.locator('.nav-link', { hasText: 'Search' }).click();
+    // Blazor empties the box of the previous search: typing before that would be lost.
+    await page.waitForFunction(() => location.search === '' && document.querySelector('.app-main input[type=search]')?.value === '');
     await page.locator('.app-main').getByRole('searchbox').fill('travel ready');
     await page.locator('.app-main').getByRole('searchbox').press('Enter');
     await page.locator('.search-section .post-card', { hasText: 'travel budget' }).first().waitFor();
