@@ -18,7 +18,7 @@
 
 @if (result is null)
 {
-    <div class="social-card empty-state">Loading posts...</div>
+    <Skeleton />
 }
 else if (result.Items.Count == 0)
 {

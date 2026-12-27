@@ -1,0 +1,94 @@
+@inject CommunityApiClient Api
+
+<div class="mention-input">
+    @if (Value is not null)
+    {
+        <div class="picked-person">
+            <Avatar UserId="@Value.Id" Name="@Value.DisplayName" Class="avatar-sm" />
+            <strong class="flex-grow-1 text-truncate">@Value.DisplayName</strong>
+            <button type="button" class="link-action" @onclick="() => PickAsync(null)">Change</button>
+        </div>
+    }
+    else
+    {
+        <input id="@InputId" class="form-control" placeholder="Type a name..." autocomplete="off"
+               value="@text" @oninput="SearchAsync" />
+        @if (people.Count > 0)
+        {
+            <div class="mention-list">
+                @foreach (var person in people)
+                {
+                    <button type="button" class="mention-option" @key="person.Id" @onclick="() => PickAsync(person)">
+                        <Avatar UserId="@person.Id" Name="@person.DisplayName" Class="avatar-sm" />
+                        <span class="mention-option-text">
+                            <strong>@person.DisplayName</strong>
+                            <small class="text-muted">@Subtitle(person)</small>
+                        </span>
+                    </button>
+                }
+            </div>
+        }
+        else if (nobody)
+        {
+            <p class="text-muted small mt-1 mb-0">Nobody matches this name.</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public PersonDto? Value { get; set; }
+    [Parameter] public EventCallback<PersonDto?> ValueChanged { get; set; }
+    [Parameter] public Guid? Exclude { get; set; }
+    [Parameter] public string? InputId { get; set; }
+
+    private List<PersonDto> people = [];
+    private string text = "";
+    private bool nobody;
+    private CancellationTokenSource? debounce;
+
+    private static string Subtitle(PersonDto person)
+    {
+        var parts = new[] { person.JobTitle, person.Department }.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+        return parts.Count > 0 ? string.Join(" · ", parts) : person.Email;
+    }
+
+    private async Task SearchAsync(ChangeEventArgs e)
+    {
+        text = e.Value?.ToString() ?? "";
+        debounce?.Cancel();
+        nobody = false;
+        var query = text.Trim();
+        if (query.Length < 2)
+        {
+            people = [];
+            return;
+        }
+
+        debounce = new CancellationTokenSource();
+        var token = debounce.Token;
+        try
+        {
+            await Task.Delay(250, token);
+            var page = await Api.SearchPeopleAsync(query, 1, 6, token);
+            if (token.IsCancellationRequested) return;
+            people = (page?.Items ?? []).Where(p => p.Id != Exclude).Take(5).ToList();
+            nobody = people.Count == 0;
+        }
+        catch (OperationCanceledException)
+        {
+            // the user kept typing: a newer search replaces this one
+        }
+        catch (HttpRequestException)
+        {
+            people = [];
+        }
+    }
+
+    private async Task PickAsync(PersonDto? person)
+    {
+        debounce?.Cancel();
+        people = [];
+        text = "";
+        await ValueChanged.InvokeAsync(person);
+    }
+}

@@ -1,0 +1,64 @@
+@page "/saved"
+@inject PostsApiClient Api
+
+<PageTitle>Saved posts · 5CA Connect</PageTitle>
+
+<div class="page-heading">
+    <h1>Saved posts</h1>
+    <p>Your private reading list. Nobody else can see it.</p>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+
+@if (saved is null)
+{
+    <Skeleton />
+}
+else if (saved.Items.Count == 0)
+{
+    <div class="social-card empty-state">Nothing saved yet. Use the bookmark at the top of a post to keep it here.</div>
+}
+else
+{
+    <PostList Posts="saved.Items" ShowGroup="true" />
+    @if (saved.Total > PageSize)
+    {
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="text-muted small">Page @saved.Page of @TotalPages</span>
+            <div class="d-flex gap-2">
+                <button class="btn btn-soft btn-sm" disabled="@(saved.Page <= 1)" @onclick="() => LoadAsync(saved.Page - 1)">Previous</button>
+                <button class="btn btn-soft btn-sm" disabled="@(saved.Page >= TotalPages)" @onclick="() => LoadAsync(saved.Page + 1)">Next</button>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private const int PageSize = 10;
+
+    private PagedResult<PostDto>? saved;
+    private string? error;
+
+    private int TotalPages => saved is null ? 1 : Math.Max(1, (int)Math.Ceiling(saved.Total / (double)PageSize));
+
+    protected override Task OnInitializedAsync() => LoadAsync(1);
+
+    private async Task LoadAsync(int page)
+    {
+        error = null;
+        try
+        {
+            saved = await Api.GetSavedAsync(page, PageSize);
+        }
+        catch (HttpRequestException ex)
+        {
+            saved ??= new PagedResult<PostDto>([], 0, 1, PageSize);
+            error = ex.StatusCode is System.Net.HttpStatusCode.Unauthorized
+                ? "Your session has expired. Please sign in again."
+                : "Your saved posts could not be loaded.";
+        }
+    }
+}

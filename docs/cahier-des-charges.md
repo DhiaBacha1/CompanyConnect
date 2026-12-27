@@ -144,7 +144,17 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | QUIZ-04 | Consulter le classement général du mois et de tous les temps. | Moyenne | Implémenté |
 | QUIZ-05 | Ne jamais envoyer les bonnes réponses au navigateur avant la fin. | Haute | Implémenté |
 
-### 4.9 Administration et modération
+### 4.9 Vie de la communauté
+
+| Référence | Exigence | Priorité | État |
+|---|---|---:|---|
+| COMM-01 | Remercier publiquement un collègue avec un badge et un message. | Moyenne | Implémenté |
+| COMM-02 | Ajouter un sondage à une publication. Les résultats apparaissent après le vote. | Moyenne | Implémenté |
+| COMM-03 | Enregistrer une publication dans une liste privée. | Basse | Implémenté |
+| COMM-04 | Épingler jusqu’à 3 annonces en haut du fil (administrateur). | Moyenne | Implémenté |
+| COMM-05 | Voir les prochains événements, les nouveaux collègues et les derniers remerciements. | Basse | Implémenté |
+
+### 4.10 Administration et modération
 
 | Référence | Exigence | Priorité | État |
 |---|---|---:|---|
@@ -153,6 +163,7 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | ADMIN-03 | Activer ou désactiver un compte, avec effet immédiat. | Haute | Implémenté |
 | ADMIN-04 | Traiter les signalements dans une file de modération. | Haute | Implémenté |
 | ADMIN-05 | Suivre l’activité de l’ensemble des groupes. | Moyenne | Implémenté |
+| ADMIN-06 | Mesurer la fidélité, les contributions, les publications sans réponse et la participation par service. | Moyenne | Implémenté |
 
 ## 5. Acteurs
 
@@ -235,6 +246,9 @@ Les principales données fonctionnelles sont :
 - mention et hashtag ;
 - signalement ;
 - événement et réponse des participants ;
+- remerciement ;
+- sondage, option et vote ;
+- publication enregistrée ;
 - quiz, question, option, participation et réponse ;
 - événement d’activité ;
 - notification.
@@ -279,6 +293,12 @@ Les relations et suppressions en cascade doivent être configurées pour éviter
 | POST | `/api/quizzes/{id}/start` | Commencer ou reprendre un quiz |
 | POST | `/api/quizzes/{id}/submit` | Envoyer ses réponses |
 | GET | `/api/quizzes/leaderboard` | Consulter le classement général |
+| GET/POST | `/api/kudos` | Consulter ou envoyer des remerciements |
+| PUT | `/api/posts/{id}/vote` | Voter à un sondage |
+| PUT/DELETE | `/api/posts/{id}/saved` | Enregistrer ou retirer une publication |
+| PUT | `/api/posts/{id}/pin` | Épingler une annonce (administrateur) |
+| GET | `/api/home` | Consulter le résumé de la communauté |
+| GET | `/api/admin/engagement` | Consulter les indicateurs d’engagement |
 | GET | `/api/notifications` | Consulter les notifications |
 | POST | `/api/notifications/{id}/read` | Marquer une notification comme lue |
 | GET | `/hubs/notifications` | Connexion SignalR |

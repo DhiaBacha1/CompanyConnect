@@ -1,0 +1,72 @@
+@inject PostsApiClient Api
+
+<div class="poll" role="group" aria-label="Poll">
+    @foreach (var option in current.Options)
+    {
+        var mine = current.MyVote == option.Id;
+        var percent = option.Votes is null || current.TotalVotes == 0 ? 0 : (int)Math.Round(100.0 * option.Votes.Value / current.TotalVotes);
+        <button type="button" class="poll-option @(mine ? "is-mine" : "")" aria-pressed="@(mine ? "true" : "false")"
+                disabled="@(busy || current.IsClosed)" @key="option.Id" @onclick="() => VoteAsync(option.Id)">
+            <span class="poll-fill" style="width:@(percent)%"></span>
+            <span class="poll-text">@option.Text@(mine ? " ✓" : "")</span>
+            @if (option.Votes is not null)
+            {
+                <span class="poll-percent">@(percent)%</span>
+            }
+        </button>
+    }
+    <small class="text-muted">
+        @current.TotalVotes @(current.TotalVotes == 1 ? "vote" : "votes") · @Status()
+    </small>
+    @if (error is not null)
+    {
+        <div class="text-danger small" role="alert">@error</div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid PostId { get; set; }
+    [Parameter, EditorRequired] public PollDto Poll { get; set; } = null!;
+
+    private PollDto? voted;      // newer than the parameter, after a vote
+    private PollDto? received;
+    private bool busy;
+    private string? error;
+
+    private PollDto current => voted ?? Poll;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(received, Poll)) return;
+        received = Poll;
+        voted = null;
+    }
+
+    private string Status()
+    {
+        if (current.IsClosed) return "closed";
+        var ends = $"closes {current.ClosesAt.ToLocalTime():d MMM, HH:mm}";
+        return current.Options.All(o => o.Votes is null) ? $"{ends} · vote to see the results" : ends;
+    }
+
+    private async Task VoteAsync(Guid optionId)
+    {
+        if (busy || current.MyVote == optionId) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var (result, problem) = await Api.VoteAsync(PostId, optionId);
+            if (result is not null) voted = result;
+            error = problem;
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

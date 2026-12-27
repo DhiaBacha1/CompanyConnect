@@ -22,7 +22,7 @@
 
 @if (people is null)
 {
-    <div class="social-card empty-state">Loading people...</div>
+    <Skeleton />
 }
 else if (people.Items.Count == 0)
 {

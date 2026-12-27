@@ -7,7 +7,7 @@
 
 <div class="page-heading">
     <h1>@(profile is { IsCurrentUser: false } ? "Profile" : "My profile")</h1>
-    <p>@(profile is { IsCurrentUser: false } ? "Get to know your colleague." : "Manage your identity across CompanyConnect.")</p>
+    <p>@(profile is { IsCurrentUser: false } ? "Get to know your colleague." : "Manage your identity across 5CA Connect.")</p>
 </div>
 
 @if (loading)
@@ -76,6 +76,8 @@ else if (profile is not null)
                     </div>
                 </div>
             </div>
+
+            <KudosSummary UserId="@profile.Id" IsCurrentUser="@profile.IsCurrentUser" />
 
             @if (profile.IsCurrentUser)
             {

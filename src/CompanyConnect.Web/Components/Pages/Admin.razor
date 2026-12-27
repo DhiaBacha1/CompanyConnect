@@ -10,7 +10,7 @@
 
 <div class="page-heading">
     <h1>Admin dashboard</h1>
-    <p>Usage, engagement and people across CompanyConnect.</p>
+    <p>Usage, engagement and people across 5CA Connect.</p>
 </div>
 
 @if (!Auth.IsAdmin)
@@ -23,7 +23,7 @@ else if (error is not null)
 }
 else if (overview is null)
 {
-    <div class="social-card empty-state">Loading dashboard...</div>
+    <Skeleton Count="4" />
 }
 else
 {
@@ -127,6 +127,8 @@ else
             </div>
         }
     </div></div>
+
+    <EngagementSection Period="days" />
 
     @* ---- People & roles ---- *@
     <div class="social-card mb-3"><div class="social-card-body">

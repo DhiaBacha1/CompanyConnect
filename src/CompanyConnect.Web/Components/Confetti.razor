@@ -1,0 +1,15 @@
+@* A short burst, drawn in CSS. Hidden for people who ask their system for less motion. *@
+<div class="confetti" aria-hidden="true">
+    @foreach (var piece in pieces)
+    {
+        <i style="@piece"></i>
+    }
+</div>
+
+@code {
+    private static readonly string[] Colors = ["#266eff", "#6a3df0", "#ffcf4a", "#2fc98a", "#ff6b9d"];
+    private readonly List<string> pieces = Enumerable.Range(0, 36).Select(i =>
+        $"left:{Random.Shared.Next(2, 98)}%;background:{Colors[i % Colors.Length]};" +
+        $"animation-delay:{Random.Shared.Next(0, 400)}ms;animation-duration:{Random.Shared.Next(1500, 2600)}ms;" +
+        $"--turn:{Random.Shared.Next(-720, 720)}deg;--drift:{Random.Shared.Next(-80, 80)}px").ToList();
+}

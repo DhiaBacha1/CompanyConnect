@@ -47,6 +47,10 @@ builder.Services.AddHttpClient<CompanyConnect.Web.EventsApiClient>(c =>
 builder.Services.AddHttpClient<CompanyConnect.Web.QuizzesApiClient>(c =>
     c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
     .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.KudosApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -64,6 +68,7 @@ if (!app.Environment.IsDevelopment())
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+app.MapHealthChecks("/health/live");
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 

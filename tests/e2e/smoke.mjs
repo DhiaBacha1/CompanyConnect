@@ -10,7 +10,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(15000);
 page.on('pageerror', e => problems.push(e.message));
 
-async function register(name) {
+async function register(name, email = `smoke-${Date.now()}@example.com`) {
     await page.goto(`${base}/register`);
     const create = page.getByRole('button', { name: 'Create account' });
     // Until Blazor is connected, typing has no effect: retry until the button is enabled.
@@ -18,7 +18,7 @@ async function register(name) {
         await page.getByPlaceholder('Display name').fill('');
         await page.getByPlaceholder('Display name').fill(name);
         await page.getByPlaceholder('Email').fill('');
-        await page.getByPlaceholder('Email').fill(`smoke-${Date.now()}@example.com`);
+        await page.getByPlaceholder('Email').fill(email);
         await page.getByPlaceholder('Password').fill('');
         await page.getByPlaceholder('Password').fill('Smoke-Test-1!');
         await page.getByPlaceholder('Password').press('Tab');
@@ -36,12 +36,35 @@ async function assertFits() {
 }
 
 try {
-    await register('Smoke Tester');
+    await register('Smoke Tester', 'smoke-admin@example.com');
 
     await page.getByRole('link', { name: 'Feed', exact: false }).first().click();
     await page.locator('.composer textarea').fill('Our travel budget is ready #budget2027');
     await page.getByRole('button', { name: 'Publish' }).click();
     await page.locator('.post-card', { hasText: 'travel budget' }).waitFor();
+
+    // Poll, bookmark and announcement.
+    await page.locator('.composer textarea').fill('Where do we eat?');
+    await page.getByRole('button', { name: 'Add a poll' }).click();
+    await page.getByLabel('Poll option 1').fill('Pizza place');
+    await page.getByLabel('Poll option 2').fill('Salad bar');
+    await page.getByRole('button', { name: 'Publish' }).click();
+    const poll = page.locator('.post-card', { hasText: 'Where do we eat?' });
+    await poll.getByRole('button', { name: /Pizza place/ }).click();
+    await poll.locator('.poll-option.is-mine', { hasText: '100%' }).waitFor();
+    await poll.getByRole('button', { name: 'Save for later' }).click();
+    await poll.locator('.save-button.is-saved').waitFor();
+    await poll.getByPlaceholder('Write a comment...').fill('Pizza please');
+    await poll.getByPlaceholder('Write a comment...').press('Enter');
+    await poll.locator('.comment-row', { hasText: 'Pizza please' }).waitFor();
+    await poll.getByRole('button', { name: 'Pin as announcement' }).click();
+    await page.locator('.post-card.is-pinned', { hasText: 'Where do we eat?' }).waitFor();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: 'feed-desktop.png', fullPage: true });
+    await page.locator('.nav-link', { hasText: 'Saved' }).click();
+    await page.locator('.post-card', { hasText: 'Where do we eat?' }).locator('.post-time').click();
+    await page.waitForURL('**/posts/*');
+    await page.locator('.comment-row', { hasText: 'Pizza please' }).waitFor();
 
     const box = page.locator('.app-topbar').getByRole('searchbox');
     await box.fill('budget');
@@ -102,6 +125,16 @@ try {
     await page.waitForURL('**/events');
 
 
+    // Admin analytics.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('.nav-link', { hasText: 'Dashboard' }).click();
+    await page.getByRole('heading', { name: 'Engagement', exact: true }).waitFor();
+    assert.equal(await page.locator('.heatmap tbody tr').count(), 7);
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: 'admin-desktop.png', fullPage: true });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await assertFits();
+
     // Quiz: one person writes it, another plays and appears on the leaderboard.
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.locator('.nav-link', { hasText: 'Quizzes' }).click();
@@ -120,6 +153,24 @@ try {
     await page.locator('.app-topbar').getByRole('button', { name: 'Log out' }).click();
     await page.waitForURL('**/login');
     await register('Quiz Player');
+    await page.locator('.nav-link', { hasText: 'Quizzes' }).click();
+    await page.locator('.nav-link', { hasText: 'Kudos' }).click();
+    await page.getByLabel('Who do you want to thank?').fill('Smoke');
+    await page.locator('.mention-option', { hasText: 'Smoke Tester' }).first().click();
+    await page.getByRole('button', { name: 'Problem solver' }).click();
+    await page.getByLabel('What did they do?').fill('Thanks for the picnic idea');
+    await page.getByRole('button', { name: 'Send kudos' }).click();
+    await page.locator('.kudos-card', { hasText: 'Thanks for the picnic idea' }).waitFor();
+    await page.waitForTimeout(2800);
+    await page.screenshot({ path: 'kudos-desktop.png', fullPage: true });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await assertFits();
+    await page.locator('.nav-link', { hasText: 'Feed' }).click();
+    await page.locator('.home-card', { hasText: 'Latest kudos' }).waitFor();
+    await page.locator('.post-card.is-pinned').waitFor();
+    await assertFits();
+    await page.screenshot({ path: 'feed-mobile.png' });
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.locator('.nav-link', { hasText: 'Quizzes' }).click();
     await page.locator('.event-row', { hasText: 'Office trivia' }).first().click();
     await page.waitForURL(quizUrl);

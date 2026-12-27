@@ -24,8 +24,8 @@
             </div>
         }
 
-        <a class="btn btn-soft btn-sm" href="@(Post.GroupId is null ? "/feed" : $"/groups/{Post.GroupId}")">
-            @(Post.GroupId is null ? "Open the feed" : "Open the group")
+        <a class="btn btn-soft btn-sm" href="/posts/@Post.Id">
+            Open the post
         </a>
     </div>
 </div>

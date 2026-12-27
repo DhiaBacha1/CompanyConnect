@@ -38,6 +38,10 @@ flowchart LR
 		CreateQuiz((Créer un quiz))
 		PlayQuiz((Jouer à un quiz))
 		Leaderboard((Consulter le classement))
+		SendKudos((Remercier un collègue))
+		Vote((Voter à un sondage))
+		SavePost((Enregistrer une publication))
+		PinPost((Épingler une annonce))
 		Comment((Commenter une publication))
 		React((Réagir à une publication))
 		ViewGroups((Consulter les groupes))
@@ -85,6 +89,9 @@ flowchart LR
 	User --> CreateQuiz
 	User --> PlayQuiz
 	User --> Leaderboard
+	User --> SendKudos
+	User --> Vote
+	User --> SavePost
 	User --> LeaveGroup
 	Owner -. est un .-> User
 	Owner --> Invite
@@ -100,6 +107,7 @@ flowchart LR
 	Admin --> Moderate
 	Admin --> ManageUsers
 	Admin --> Dashboard
+	Admin --> PinPost
 	Admin --> GroupInsights
 
 	Publish -. déclenche .-> Notification

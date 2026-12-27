@@ -1,0 +1,75 @@
+@inject PostsApiClient Api
+
+@* Shows posts with their reactions, polls and comments, all loaded in two calls. *@
+@foreach (var post in posts)
+{
+    <PostCard @key="post.Id" Post="post" Extras="@extras.GetValueOrDefault(post.Id)" Pinned="Pinned" ShowGroup="ShowGroup"
+              Comments="@(comments.TryGetValue(post.Id, out var found) ? found : [])" OnChanged="RefreshAsync" OnPinChanged="OnPinChanged" />
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PostDto> Posts { get; set; } = [];
+    [Parameter] public bool Pinned { get; set; }
+    [Parameter] public bool ShowGroup { get; set; }
+    [Parameter] public EventCallback<Guid> OnPinChanged { get; set; }
+    [Parameter] public EventCallback<Guid> OnRemoved { get; set; }
+
+    private List<PostDto> posts = [];
+    private IReadOnlyList<PostDto>? received;
+    private readonly Dictionary<Guid, PostExtrasDto> extras = [];
+    private readonly Dictionary<Guid, IReadOnlyList<CommentDto>> comments = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(received, Posts)) return;
+        var before = received;
+        received = Posts;
+        // After "Show more", only the new posts need their details. A fresh list reloads everything.
+        var known = before is not null && Posts.Count > before.Count && before.Select(p => p.Id).SequenceEqual(Posts.Take(before.Count).Select(p => p.Id));
+        if (!known) posts = [];
+        var added = known ? Posts.Skip(before!.Count).ToList() : Posts;
+        posts.AddRange(added);   // the posts already shown keep their edits, and the deleted ones stay out
+        await LoadDetailsAsync(added);
+    }
+
+    private async Task LoadDetailsAsync(IEnumerable<PostDto> list)
+    {
+        var ids = list.Select(p => p.Id).ToList();
+        if (ids.Count == 0) return;
+        try
+        {
+            var loadingExtras = Api.GetExtrasAsync(ids);
+            var loadingComments = Api.GetCommentsAsync(ids);
+            await Task.WhenAll(loadingExtras, loadingComments);
+            foreach (var (id, value) in loadingExtras.Result) extras[id] = value;
+            foreach (var id in ids) comments[id] = loadingComments.Result.TryGetValue(id, out var found) ? found : [];
+        }
+        catch (HttpRequestException)
+        {
+            // the posts still show, just without reactions, photos or comments
+        }
+    }
+
+    // After an edit or a deletion, only that post changes on the screen.
+    private async Task RefreshAsync(Guid postId)
+    {
+        try
+        {
+            var fresh = await Api.GetPostAsync(postId);
+            var index = posts.FindIndex(p => p.Id == postId);
+            if (index < 0) return;
+            if (fresh is null)
+            {
+                posts.RemoveAt(index);
+                await OnRemoved.InvokeAsync(postId);
+                return;
+            }
+            posts[index] = fresh;
+            await LoadDetailsAsync([fresh]);
+        }
+        catch (HttpRequestException)
+        {
+            // the change is saved; the page shows it the next time it loads
+        }
+    }
+}

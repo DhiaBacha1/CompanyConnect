@@ -1,0 +1,185 @@
+@inject PostsApiClient Api
+@inject AuthTokenStore Auth
+@inject IJSRuntime JS
+
+<article class="social-card post-card @(Pinned ? "is-pinned" : "")" id="post-@Post.Id">
+    <div class="social-card-body">
+        @if (Pinned)
+        {
+            <div class="pinned-label">📌 Announcement</div>
+        }
+        <div class="post-header">
+            <a class="author-link" href="/profile/@Post.AuthorId"><Avatar UserId="@Post.AuthorId" Name="@Post.AuthorName" Class="avatar-sm" /></a>
+            <div class="author-meta flex-grow-1">
+                <a class="author-link" href="/profile/@Post.AuthorId"><span class="author-name">@Post.AuthorName</span></a>
+                <a class="post-time" href="/posts/@Post.Id">@Post.CreatedAt.ToLocalTime().ToString("g")@(Post.EditedAt is null ? "" : " · edited")@(ShowGroup && Post.GroupId is not null ? " · in a group" : "")</a>
+            </div>
+            <button type="button" class="save-button @(saved ? "is-saved" : "")" aria-pressed="@(saved ? "true" : "false")"
+                    title="@(saved ? "Remove from saved posts" : "Save for later")" aria-label="Save for later" @onclick="ToggleSavedAsync">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>
+            </button>
+        </div>
+
+        <p class="post-content"><RichText Text="@Post.Content" Mentions="@(extras?.Mentions ?? [])" /></p>
+        @if (extras?.Poll is not null)
+        {
+            <PollView PostId="@Post.Id" Poll="extras.Poll" />
+        }
+        <PostImages ImageIds="@(extras?.ImageIds ?? [])" />
+
+        <ContentActions TargetType="Post" TargetId="@Post.Id" AuthorId="@Post.AuthorId" Content="@Post.Content" OnChanged="() => OnChanged.InvokeAsync(Post.Id)" />
+        @if (Auth.IsAdmin && Post.GroupId is null)
+        {
+            <div class="content-actions">
+                <button type="button" class="link-action" @onclick="TogglePinAsync">@(Pinned ? "Unpin announcement" : "Pin as announcement")</button>
+            </div>
+        }
+
+        <ReactionBar PostId="@Post.Id" Counts="@(extras?.Reactions ?? [])" MyReaction="@extras?.MyReaction" OnReacted="OnReacted">
+            <button class="action-button" @onclick="FocusCommentAsync">Comment@(comments.Count > 0 ? $" · {comments.Count}" : "")</button>
+        </ReactionBar>
+
+        @if (hiddenComments > 0)
+        {
+            <button type="button" class="link-action mt-3" @onclick="() => showAll = true">Show @hiddenComments earlier @(hiddenComments == 1 ? "comment" : "comments")</button>
+        }
+        @foreach (var comment in comments.Skip(hiddenComments))
+        {
+            <div class="comment-row" @key="comment.Id">
+                <a class="author-link" href="/profile/@comment.AuthorId"><Avatar UserId="@comment.AuthorId" Name="@comment.AuthorName" Class="avatar-sm" /></a>
+                <div class="comment-bubble">
+                    <strong>@comment.AuthorName</strong>
+                    <div style="white-space:pre-wrap"><RichText Text="@comment.Content" Mentions="@MentionsOf(comment.Id)" /></div>
+                    <small class="text-muted">@comment.CreatedAt.ToLocalTime().ToString("g")@(comment.EditedAt is null ? "" : " · edited")</small>
+                    <ContentActions TargetType="Comment" TargetId="@comment.Id" PostId="@Post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="ReloadCommentsAsync" />
+                </div>
+            </div>
+        }
+
+        <div class="input-group comment-input" @onkeydown="OnCommentKeyAsync">
+            <MentionInput @bind-Value="draft" Multiline="false" MaxLength="2000" Placeholder="Write a comment..." />
+            <button class="btn btn-outline-secondary" @onclick="CommentAsync"
+                    disabled="@(commenting || string.IsNullOrWhiteSpace(draft))">
+                Comment
+            </button>
+        </div>
+        @if (error is not null)
+        {
+            <div class="text-danger small mt-2" role="alert">@error</div>
+        }
+    </div>
+</article>
+
+@code {
+    private const int VisibleComments = 3;
+
+    [Parameter, EditorRequired] public PostDto Post { get; set; } = null!;
+    [Parameter] public PostExtrasDto? Extras { get; set; }
+    [Parameter] public IReadOnlyList<CommentDto> Comments { get; set; } = [];
+    [Parameter] public bool Pinned { get; set; }
+    [Parameter] public bool ShowGroup { get; set; }
+    [Parameter] public bool ShowAllComments { get; set; }
+    [Parameter] public EventCallback<Guid> OnChanged { get; set; }        // the post was edited or deleted
+    [Parameter] public EventCallback<Guid> OnPinChanged { get; set; }
+
+    // Own copies: a reaction or a comment updates this card only, not the whole list.
+    private PostExtrasDto? extras;
+    private IReadOnlyList<CommentDto> comments = [];
+    private PostExtrasDto? receivedExtras;
+    private IReadOnlyList<CommentDto>? receivedComments;
+    private string draft = "";
+    private bool saved;
+    private bool showAll;
+    private bool commenting;
+    private bool busy;
+    private string? error;
+
+    private int hiddenComments => showAll || ShowAllComments ? 0 : Math.Max(0, comments.Count - VisibleComments);
+
+    private IReadOnlyList<MentionDto> MentionsOf(Guid commentId)
+        => (extras?.CommentMentions ?? []).Where(m => m.CommentId == commentId)
+            .Select(m => new MentionDto(m.UserId, m.Label)).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(receivedExtras, Extras))
+        {
+            receivedExtras = extras = Extras;
+            saved = Extras?.Saved ?? false;
+        }
+        if (!ReferenceEquals(receivedComments, Comments))
+            receivedComments = comments = Comments;
+    }
+
+    private void OnReacted(ReactionResultDto result)
+        => extras = (extras ?? new PostExtrasDto(Post.Id, [], null, []))
+            with { Reactions = result.Reactions, MyReaction = result.MyReaction };
+
+    private async Task FocusCommentAsync()
+        => await JS.InvokeVoidAsync("connectUi.focus", $"#post-{Post.Id} .comment-input input");
+
+    private async Task OnCommentKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await CommentAsync();
+    }
+
+    private async Task CommentAsync()
+    {
+        if (commenting || string.IsNullOrWhiteSpace(draft)) return;
+        commenting = true;
+        await RunAsync(async () =>
+        {
+            error = await Api.CreateCommentAsync(Post.Id, draft);
+            if (error is not null) return;
+            draft = "";
+            await ReloadCommentsAsync();
+        });
+        commenting = false;
+    }
+
+    private Task ReloadCommentsAsync() => RunAsync(async () =>
+    {
+        comments = await Api.GetCommentsAsync(Post.Id);
+        if ((await Api.GetExtrasAsync([Post.Id])).TryGetValue(Post.Id, out var fresh))
+            extras = fresh;   // the mentions of the new comment
+    });
+
+    private async Task ToggleSavedAsync()
+    {
+        if (busy) return;
+        busy = true;
+        await RunAsync(async () =>
+        {
+            error = await Api.SetSavedAsync(Post.Id, !saved);
+            if (error is null) saved = !saved;
+        });
+        busy = false;
+    }
+
+    private async Task TogglePinAsync()
+    {
+        if (busy) return;
+        busy = true;
+        await RunAsync(async () =>
+        {
+            error = await Api.SetPinnedAsync(Post.Id, !Pinned);
+            if (error is null) await OnPinChanged.InvokeAsync(Post.Id);
+        });
+        busy = false;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        error = null;
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException ex)
+        {
+            error = ex.StatusCode is System.Net.HttpStatusCode.Unauthorized
+                ? "Your session has expired. Please sign in again."
+                : "This did not work. Please try again.";
+        }
+    }
+}

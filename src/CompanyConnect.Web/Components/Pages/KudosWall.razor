@@ -1,0 +1,184 @@
+@page "/kudos"
+@inject KudosApiClient Api
+@inject ProfileApiClient Profiles
+@inject AuthTokenStore AuthTokenStore
+
+<PageTitle>Kudos · 5CA Connect</PageTitle>
+
+<div class="page-heading">
+    <h1>Kudos</h1>
+    <p>Say thank you in public. It takes a minute and makes someone's day.</p>
+</div>
+
+@if (celebration > 0)
+{
+    <Confetti @key="celebration" />
+}
+
+<form class="social-card mb-4" @onsubmit="SendAsync" @onsubmit:preventDefault>
+    <div class="social-card-body">
+        <label class="form-label" for="kudos-person">Who do you want to thank?</label>
+        <PersonPicker InputId="kudos-person" @bind-Value="recipient" Exclude="AuthTokenStore.UserId" />
+        <div class="kudos-badges mt-3" role="group" aria-label="Badge">
+            @foreach (var badge in KudosBadges.All)
+            {
+                <button type="button" class="kudos-choice @(badge.Value == selected ? "is-chosen" : "")"
+                        aria-pressed="@(badge.Value == selected ? "true" : "false")" @onclick="() => selected = badge.Value">
+                    <span aria-hidden="true">@badge.Emoji</span>@badge.Label
+                </button>
+            }
+        </div>
+        <label class="form-label mt-3" for="kudos-message">What did they do?</label>
+        <textarea id="kudos-message" class="form-control" rows="2" maxlength="280"
+                  placeholder="Thanks for..." @bind="message" @bind:event="oninput"></textarea>
+        <div class="d-flex justify-content-between align-items-center mt-3 gap-2">
+            <span class="text-muted small">@message.Length / 280</span>
+            <button class="btn btn-primary" type="submit"
+                    disabled="@(sending || recipient is null || string.IsNullOrWhiteSpace(message))">
+                @(sending ? "Sending..." : "Send kudos")
+            </button>
+        </div>
+        @if (error is not null)
+        {
+            <p class="text-danger mt-3 mb-0" role="alert">@error</p>
+        }
+        @if (sentTo is not null)
+        {
+            <p class="text-success mt-3 mb-0" role="status">Your kudos are on their way to @sentTo.</p>
+        }
+    </div>
+</form>
+
+@if (UserParameter is not null)
+{
+    <p><a href="/kudos">Show everyone's kudos</a></p>
+}
+
+@if (wall is null)
+{
+    <Skeleton Count="3" />
+}
+else if (wall.Items.Count == 0)
+{
+    <div class="social-card empty-state">No kudos here yet. Who helped you this week?</div>
+}
+else
+{
+    <div class="kudos-wall">
+        @foreach (var item in wall.Items)
+        {
+            <KudosCard @key="item.Id" Item="item" OnDelete="@(CanDelete(item) ? EventCallback.Factory.Create<KudosDto>(this, DeleteAsync) : default)" />
+        }
+    </div>
+    @if (wall.Items.Count < wall.Total)
+    {
+        <div class="text-center mt-3">
+            <button class="btn btn-soft" disabled="@loadingMore" @onclick="LoadMoreAsync">Show more</button>
+        </div>
+    }
+}
+
+@code {
+    private const int PageSize = 12;
+
+    [SupplyParameterFromQuery(Name = "user")] public string? UserParameter { get; set; }
+    [SupplyParameterFromQuery(Name = "to")] public string? To { get; set; }
+
+    private PagedResult<KudosDto>? wall;
+    private PersonDto? recipient;
+    private string selected = KudosBadges.All[0].Value;
+    private string message = "";
+    private string? sentTo;
+    private string? error;
+    private string? loadedFor;
+    private bool sending;
+    private bool loadingMore;
+    private int page = 1;
+    private int celebration;
+
+    private bool CanDelete(KudosDto item)
+        => AuthTokenStore.IsAdmin || item.SenderId == AuthTokenStore.UserId || item.RecipientId == AuthTokenStore.UserId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = $"{UserParameter}|{To}";
+        if (key == loadedFor) return;
+        loadedFor = key;
+        wall = null;
+        await RunAsync(async () =>
+        {
+            // The "Give kudos" button of a profile fills in the person.
+            if (Guid.TryParse(To, out var id) && id != AuthTokenStore.UserId
+                && await Profiles.GetAsync(id) is { } profile)
+                recipient = new PersonDto(profile.Id, profile.DisplayName, profile.Email, profile.Department, profile.JobTitle);
+        });
+        await RunAsync(LoadAsync);
+    }
+
+    private async Task LoadAsync()
+    {
+        page = 1;
+        wall = await Api.GetWallAsync(UserId, 1, PageSize);
+    }
+
+    private Guid? UserId => Guid.TryParse(UserParameter, out var id) ? id : null;
+
+    private async Task LoadMoreAsync()
+    {
+        if (loadingMore || wall is null) return;
+        loadingMore = true;
+        await RunAsync(async () =>
+        {
+            var next = await Api.GetWallAsync(UserId, page + 1, PageSize);
+            if (next is null) return;
+            page++;
+            // Somebody may have posted meanwhile, which shifts the pages: skip what is already shown.
+            var known = wall.Items.Select(k => k.Id).ToHashSet();
+            wall = next with { Items = [.. wall.Items, .. next.Items.Where(k => !known.Contains(k.Id))] };
+        });
+        loadingMore = false;
+    }
+
+    private async Task SendAsync()
+    {
+        if (sending || recipient is null) return;
+        sending = true;
+        sentTo = null;
+        await RunAsync(async () =>
+        {
+            error = await Api.SendAsync(recipient.Id, selected, message);
+            if (error is not null) return;
+            sentTo = recipient.DisplayName;
+            recipient = null;
+            message = "";
+            celebration++;
+            await LoadAsync();
+        });
+        sending = false;
+    }
+
+    private Task DeleteAsync(KudosDto item) => RunAsync(async () =>
+    {
+        error = await Api.DeleteAsync(item.Id);
+        if (error is null) await LoadAsync();
+    });
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        error = null;
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException ex)
+        {
+            wall ??= new PagedResult<KudosDto>([], 0, 1, PageSize);
+            error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "Your session has expired. Please sign in again.",
+                null => "Cannot reach the API. Is it running?",
+                _ => "Something went wrong. Please try again."
+            };
+        }
+    }
+}

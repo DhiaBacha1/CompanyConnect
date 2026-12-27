@@ -1,0 +1,81 @@
+@inject KudosApiClient Api
+
+@if (home is not null && (home.UpcomingEvents.Count + home.NewColleagues.Count + home.LatestKudos.Count > 0 || home.QuizLeader is not null))
+{
+    <aside class="home-panel" aria-label="In your community">
+        @if (home.UpcomingEvents.Count > 0)
+        {
+            <section class="social-card home-card">
+                <h2>Coming up</h2>
+                @foreach (var e in home.UpcomingEvents)
+                {
+                    <a class="home-row" href="/events/@e.Id" @key="e.Id">
+                        <span class="event-date"><strong>@e.LocalStart.Day</strong><small>@e.LocalStart.ToString("MMM")</small></span>
+                        <span class="search-hit-text"><strong>@e.Title</strong><small>@e.LocalStart.ToString("ddd HH:mm") · @e.GoingCount going</small></span>
+                    </a>
+                }
+                <a class="home-more" href="/events">Open the calendar</a>
+            </section>
+        }
+        @if (home.LatestKudos.Count > 0)
+        {
+            <section class="social-card home-card">
+                <h2>Latest kudos</h2>
+                @foreach (var k in home.LatestKudos)
+                {
+                    <a class="home-row" href="/kudos" @key="k.Id">
+                        <span class="home-emoji" aria-hidden="true">@KudosBadges.Find(k.Badge).Emoji</span>
+                        <span class="search-hit-text"><strong>@k.RecipientName</strong><small>@k.Message</small></span>
+                    </a>
+                }
+                <a class="home-more" href="/kudos">Thank someone</a>
+            </section>
+        }
+        @if (home.NewColleagues.Count > 0)
+        {
+            <section class="social-card home-card">
+                <h2>Say hello to</h2>
+                @foreach (var person in home.NewColleagues)
+                {
+                    <a class="home-row" href="/profile/@person.Id" @key="person.Id">
+                        <Avatar UserId="@person.Id" Name="@person.DisplayName" Class="avatar-sm" />
+                        <span class="search-hit-text"><strong>@person.DisplayName</strong><small>@Role(person)</small></span>
+                    </a>
+                }
+            </section>
+        }
+        @if (home.QuizLeader is not null)
+        {
+            <section class="social-card home-card">
+                <h2>Quiz leader this month</h2>
+                <a class="home-row" href="/quizzes">
+                    <span class="leaderboard-rank rank-1">1</span>
+                    <span class="search-hit-text"><strong>@home.QuizLeader.DisplayName</strong><small>@home.QuizLeader.Points points</small></span>
+                </a>
+                <a class="home-more" href="/quizzes">Beat this score</a>
+            </section>
+        }
+    </aside>
+}
+
+@code {
+    private HomeDto? home;
+
+    private static string Role(NewColleagueDto person)
+    {
+        var parts = new[] { person.JobTitle, person.Department }.Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+        return parts.Count > 0 ? string.Join(" · ", parts) : $"Joined {person.JoinedAt.ToLocalTime():d MMM}";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            home = await Api.GetHomeAsync();
+        }
+        catch (HttpRequestException)
+        {
+            home = null;   // optional: the feed works without it
+        }
+    }
+}

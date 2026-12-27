@@ -1,0 +1,152 @@
+@using System.Globalization
+@inject AdminApiClient Api
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+@if (data is null)
+{
+    if (error is null)
+    {
+        <Skeleton Count="2" />
+    }
+}
+else
+{
+    <h2 class="h5 mt-4 mb-3">Engagement</h2>
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><StatCard Title="Stickiness" Value="@data.StickinessPercent" Suffix="%" Hint="of monthly users come on an average day" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="Contributors" Value="@data.Contributors" Hint="@($"of {data.ActiveUsers} active people wrote, reacted, voted or thanked someone")" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="Posts without answer" Value="@data.UnansweredPosts" Hint="@($"of {data.Posts} posts in this period")" /></div>
+        <div class="col-6 col-lg-3"><StatCard Title="Not seen for 30 days" Value="@data.InactiveUsers" Hint="@ResponseHint()" /></div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card h-100"><div class="social-card-body">
+                <h3 class="h6 mb-3">Use of the features (last @data.Days days)</h3>
+                <BarList Items="featureBars" />
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card h-100"><div class="social-card-body">
+                <h3 class="h6 mb-3">Kudos by badge</h3>
+                <BarList Items="kudosBars" />
+            </div></div>
+        </div>
+    </div>
+
+    <div class="social-card mb-3"><div class="social-card-body">
+        <h3 class="h6 mb-3">When people are active (UTC)</h3>
+        <div class="heatmap-scroll" tabindex="0" role="region" aria-label="Activity by day and hour">
+            <table class="heatmap">
+                <thead>
+                    <tr><th></th>@for (var h = 0; h < 24; h++) { <th scope="col">@(h % 3 == 0 ? h.ToString("00") : "")</th> }</tr>
+                </thead>
+                <tbody>
+                    @for (var d = 0; d < data.Heatmap.Count; d++)
+                    {
+                        var row = data.Heatmap[d];
+                        <tr>
+                            <th scope="row">@Days[d]</th>
+                            @for (var h = 0; h < row.Count; h++)
+                            {
+                                <td style="--level:@Level(row[h])" title="@($"{Days[d]} {h:00}:00 UTC: {row[h]} actions")"><span class="visually-hidden">@row[h]</span></td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div></div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <div class="social-card h-100"><div class="social-card-body">
+                <h3 class="h6 mb-3">Participation by department</h3>
+                @foreach (var d in data.Departments)
+                {
+                    var percent = d.Users == 0 ? 0 : (int)Math.Round(100.0 * d.ActiveUsers / d.Users);
+                    <div class="bar-row" @key="d.Department">
+                        <div class="bar-label"><span>@d.Department</span><strong>@(percent)%</strong></div>
+                        <div class="bar-track"><div class="bar-fill" style="width:@(percent)%"></div></div>
+                        <div class="text-muted small">@d.ActiveUsers of @d.Users active</div>
+                    </div>
+                }
+            </div></div>
+        </div>
+        <div class="col-lg-6">
+            <div class="social-card h-100"><div class="social-card-body">
+                <h3 class="h6 mb-1">Do new colleagues come back?</h3>
+                <p class="text-muted small mb-3">People who joined each week, and how many were active in the following weeks.</p>
+                <div class="table-responsive">
+                    <table class="table table-sm admin-table cohort-table mb-0">
+                        <thead><tr><th>Joined</th><th class="text-end">People</th>@for (var w = 0; w < 6; w++) { <th class="text-center">W@(w)</th> }</tr></thead>
+                        <tbody>
+                            @foreach (var cohort in data.Cohorts)
+                            {
+                                <tr>
+                                    <td>@cohort.WeekStart.ToString("d MMM", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-end">@cohort.Size</td>
+                                    @foreach (var retained in cohort.Retained)
+                                    {
+                                        var share = retained is null || cohort.Size == 0 ? 0 : (double)retained.Value / cohort.Size;
+                                        <td class="cohort-cell" style="--level:@F(share)">@(retained is null || cohort.Size == 0 ? "" : $"{Math.Round(100 * share)}%")</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div></div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly string[] Days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+    [Parameter] public int Period { get; set; } = 30;
+
+    private AdminEngagementDto? data;
+    private List<BarItem> featureBars = [];
+    private List<BarItem> kudosBars = [];
+    private int busiest;
+    private int loadedFor;
+    private string? error;
+
+    // CSS needs a dot, whatever the language of the server.
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+    private string Level(int value) => F(busiest == 0 ? 0 : (double)value / busiest);
+
+    private string ResponseHint() => data?.MedianFirstResponseMinutes switch
+    {
+        null => "no answered post in this period",
+        < 60 and var m => $"typical first answer: {m} min",
+        < 2880 and var m => $"typical first answer: {m / 60} h",
+        var m => $"typical first answer: {m / 1440} days"
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Period == loadedFor) return;
+        var wanted = loadedFor = Period;
+        try
+        {
+            var found = await Api.GetEngagementAsync(wanted);
+            if (wanted != loadedFor || found is null) return;
+            data = found;
+            busiest = found.Heatmap.SelectMany(r => r).DefaultIfEmpty(0).Max();
+            featureBars = found.Features
+                .Select(f => new BarItem(f.Feature, f.Current, $"{f.Previous} in the previous period")).ToList();
+            kudosBars = found.KudosByBadge
+                .Select(k => new BarItem($"{KudosBadges.Find(k.Name).Emoji} {KudosBadges.Find(k.Name).Label}", k.Count)).ToList();
+            error = null;
+        }
+        catch (HttpRequestException)
+        {
+            error = "The engagement figures could not be loaded.";
+        }
+    }
+}

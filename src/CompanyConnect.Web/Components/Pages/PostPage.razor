@@ -1,0 +1,66 @@
+@page "/posts/{PostId:guid}"
+@inject PostsApiClient Api
+
+<PageTitle>Post · 5CA Connect</PageTitle>
+
+<p>
+    @if (posts is [{ GroupId: not null }])
+    {
+        <a class="text-muted" href="/groups/@posts[0].GroupId">&larr; Back to the group</a>
+    }
+    else
+    {
+        <a class="text-muted" href="/feed">&larr; Back to the feed</a>
+    }
+</p>
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+else if (posts is null)
+{
+    <Skeleton Count="1" Lines="4" />
+}
+else if (posts.Count == 0)
+{
+    <div class="social-card empty-state">This post was deleted, or it is reserved for a group.</div>
+}
+else
+{
+    <PostList Posts="posts" OnRemoved="_ => posts = []" OnPinChanged="_ => LoadAsync()" Pinned="pinned" />
+}
+
+@code {
+    [Parameter] public Guid PostId { get; set; }
+
+    private List<PostDto>? posts;
+    private bool pinned;
+    private Guid loadedFor;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (PostId == loadedFor) return;
+        loadedFor = PostId;
+        posts = null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        error = null;
+        try
+        {
+            var post = await Api.GetPostAsync(PostId);
+            pinned = post is { GroupId: null } && (await Api.GetPinnedAsync()).Any(p => p.Id == PostId);
+            posts = post is null ? [] : [post];
+        }
+        catch (HttpRequestException ex)
+        {
+            error = ex.StatusCode is System.Net.HttpStatusCode.Unauthorized
+                ? "Your session has expired. Please sign in again."
+                : "The post could not be loaded. Please try again.";
+        }
+    }
+}

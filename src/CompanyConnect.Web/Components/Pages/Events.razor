@@ -64,7 +64,7 @@
 <h2 class="h5 mb-3">In @month.ToString("MMMM")</h2>
 @if (events is null)
 {
-    <div class="social-card empty-state">Loading events...</div>
+    <Skeleton />
 }
 else if (!MonthEvents.Any())
 {

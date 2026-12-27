@@ -13,11 +13,15 @@ public record PostExtrasDto(
     string? MyReaction,
     List<Guid> ImageIds,
     List<MentionDto>? Mentions = null,
-    List<CommentMentionDto>? CommentMentions = null); 
+    List<CommentMentionDto>? CommentMentions = null,
+    PollDto? Poll = null,
+    bool Saved = false); 
 public record ReactionResultDto(Guid PostId, List<ReactionCountDto> Reactions, string? MyReaction);
 public record ImageUpload(string FileName, string ContentType, byte[] Data);
 public record MentionDto(Guid UserId, string Label);
 public record CommentMentionDto(Guid CommentId, Guid UserId, string Label);
+public record PollOptionDto(Guid Id, string Text, int? Votes);
+public record PollDto(List<PollOptionDto> Options, int TotalVotes, Guid? MyVote, DateTime ClosesAt, bool IsClosed);
 public record TagCountDto(string Tag, int Count);
 
 public class PostsApiClient(HttpClient http)
@@ -114,15 +118,66 @@ public class PostsApiClient(HttpClient http)
     // Reactions + photos of a whole page of posts, in one call.
     public async Task<Dictionary<Guid, PostExtrasDto>> GetExtrasAsync(IEnumerable<Guid> postIds)
     {
-        var ids = postIds.ToList();
-        if (ids.Count == 0)
-            return [];
-
-        var response = await http.PostAsJsonAsync("api/posts/extras", new { ids });
-        response.EnsureSuccessStatusCode();
-        var list = await response.Content.ReadFromJsonOrDefaultAsync<List<PostExtrasDto>>() ?? [];
-        return list.ToDictionary(e => e.PostId);
+        var result = new Dictionary<Guid, PostExtrasDto>();
+        foreach (var ids in postIds.Distinct().Chunk(100))   // the API answers for 100 posts at a time
+            foreach (var item in await PostListAsync<PostExtrasDto>("api/posts/extras", ids))
+                result[item.PostId] = item;
+        return result;
     }
+
+    // The comments of a whole page of posts, in one call.
+    public async Task<Dictionary<Guid, List<CommentDto>>> GetCommentsAsync(IEnumerable<Guid> postIds)
+    {
+        var all = new List<CommentDto>();
+        foreach (var ids in postIds.Distinct().Chunk(100))
+            all.AddRange(await PostListAsync<CommentDto>("api/posts/comments", ids));
+        return all.GroupBy(c => c.PostId).ToDictionary(g => g.Key, g => g.ToList());
+    }
+
+    private async Task<List<T>> PostListAsync<T>(string url, Guid[] ids)
+    {
+        var response = await http.PostAsJsonAsync(url, new { ids });
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException("The request failed.", null, response.StatusCode);
+        return await response.Content.ReadFromJsonOrDefaultAsync<List<T>>() ?? [];
+    }
+
+    // Null when the post was deleted or is not visible.
+    public async Task<PostDto?> GetPostAsync(Guid postId)
+    {
+        try
+        {
+            return await http.GetFromJsonOrDefaultAsync<PostDto>($"api/posts/{postId}");
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public async Task<(PollDto? Poll, string? Error)> VoteAsync(Guid postId, Guid optionId)
+    {
+        var response = await http.PutAsJsonAsync($"api/posts/{postId}/vote", new { optionId });
+        var error = await ReadErrorAsync(response, "Could not save your vote.");
+        return error is null
+            ? (await response.Content.ReadFromJsonOrDefaultAsync<PollDto>(), null)
+            : (null, error);
+    }
+
+    public async Task<string?> SetSavedAsync(Guid postId, bool saved)
+        => await ReadErrorAsync(
+            saved ? await http.PutAsync($"api/posts/{postId}/saved", null) : await http.DeleteAsync($"api/posts/{postId}/saved"),
+            "Could not save the post.");
+
+    public Task<PagedResult<PostDto>?> GetSavedAsync(int page, int pageSize)
+        => http.GetFromJsonOrDefaultAsync<PagedResult<PostDto>>($"api/posts/saved?page={page}&pageSize={pageSize}");
+
+    public async Task<List<PostDto>> GetPinnedAsync()
+        => await http.GetFromJsonOrDefaultAsync<List<PostDto>>("api/posts/pinned") ?? [];
+
+    public async Task<string?> SetPinnedAsync(Guid postId, bool pinned)
+        => await ReadErrorAsync(
+            await http.PutAsJsonAsync($"api/posts/{postId}/pin", new { pinned }), "Could not change the announcement.");
 
     public async Task<(ReactionResultDto? Result, string? Error)> SetReactionAsync(Guid postId, string type)
     {
@@ -138,12 +193,20 @@ public class PostsApiClient(HttpClient http)
 
     // Creates a post (in the feed, or in a group when groupId is set) with its photos.
     // Returns null on success, or an error message.
-    public async Task<string?> ComposeAsync(string content, Guid? groupId, IReadOnlyList<ImageUpload> images)
+    public async Task<string?> ComposeAsync(string content, Guid? groupId, IReadOnlyList<ImageUpload> images,
+        IReadOnlyList<string>? pollOptions = null, int pollDays = 7)
     {
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(content ?? ""), "content");
         if (groupId is not null)
             form.Add(new StringContent(groupId.Value.ToString()), "groupId");
+
+        if (pollOptions is { Count: > 0 })
+        {
+            foreach (var option in pollOptions)
+                form.Add(new StringContent(option), "pollOptions");
+            form.Add(new StringContent(pollDays.ToString(System.Globalization.CultureInfo.InvariantCulture)), "pollDays");
+        }
 
         foreach (var image in images)
         {

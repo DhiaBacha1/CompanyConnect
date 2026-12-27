@@ -1,7 +1,6 @@
 @page "/groups/{GroupId:guid}"
 @using CompanyConnect.Web
 @inject GroupsApiClient Api
-@inject PostsApiClient PostsApi
 @inject AuthTokenStore AuthTokenStore
 
 <PageTitle>Group details · 5CA Connect</PageTitle>
@@ -10,7 +9,7 @@
 
 @if (loading)
 {
-    <p>Loading...</p>
+    <Skeleton Count="2" />
 }
 else if (group is null)
 {
@@ -133,20 +132,15 @@ else
             <div class="social-card mb-3">
                 <div class="social-card-body">
                     <h2 class="h5">Publish in this group</h2>
-                    <MentionInput @bind-Value="newContent" Rows="3" MaxLength="2000" CssClass="form-control mb-2"
-              Placeholder="Share something with the group. Mention people with @@name and add #topics" />
-                    <ImagePicker @ref="picker" />
-                    <button class="btn btn-primary mt-2" @onclick="PublishAsync"
-                            disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
-                        Publish
-                    </button>
+                    <PostComposer GroupId="@group.Id" Audience="@(group.IsPublic ? "Visible in this public group" : "Visible to the members only")"
+                                  OnPublished="LoadPostsAsync" Placeholder="Share something with the group. Mention people with @@name and add #topics" />
                 </div>
             </div>
         }
 
         @if (posts is null)
         {
-            <p>Loading posts...</p>
+            <Skeleton />
         }
         else if (posts.Count == 0)
         {
@@ -154,51 +148,7 @@ else
         }
         else
         {
-            @foreach (var post in posts)
-            {
-                <div class="social-card post-card" @key="post.Id">
-                    <div class="social-card-body">
-                        <div class="post-header">
-                            <a class="author-link" href="/profile/@post.AuthorId">
-                                <Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" />
-                            </a>
-                            <div class="author-meta">
-                                <a class="author-link" href="/profile/@post.AuthorId">
-                                    <span class="author-name">@post.AuthorName</span>
-                                </a>
-                                <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g")@(post.EditedAt is null ? "" : " · edited")</span>
-                            </div>
-                        </div>
-
-                        <p class="post-content"><RichText Text="@post.Content" Mentions="@MentionsOf(post.Id)" /></p>
-                        <PostImages ImageIds="@ImagesOf(post.Id)" />
-                        <ContentActions @key="post.Id" TargetType="Post" TargetId="@post.Id" AuthorId="@post.AuthorId" Content="@post.Content" OnChanged="LoadPostsAsync" />
-
-                        <ReactionBar PostId="@post.Id" Counts="@CountsOf(post.Id)" MyReaction="@MineOf(post.Id)" OnReacted="OnReacted" />
-
-                        @if (comments.TryGetValue(post.Id, out var postComments))
-                        {
-                            @foreach (var comment in postComments)
-                            {
-                                <div class="border-top pt-2 mt-3" @key="comment.Id">
-                                    <strong>@comment.AuthorName</strong>
-                                    <small class="text-muted ms-2">@comment.CreatedAt.ToLocalTime().ToString("g")@(comment.EditedAt is null ? "" : " · edited")</small>
-                                    <div style="white-space: pre-wrap"><RichText Text="@comment.Content" Mentions="@CommentMentionsOf(post.Id, comment.Id)" /></div>
-                                    <ContentActions @key="comment.Id" TargetType="Comment" TargetId="@comment.Id" PostId="@post.Id" AuthorId="@comment.AuthorId" Content="@comment.Content" OnChanged="LoadPostsAsync" />
-                                </div>
-                            }
-                        }
-
-                        <div class="input-group mt-3">
-                            <MentionInput @bind-Value="commentDrafts[post.Id]" Multiline="false" MaxLength="2000" Placeholder="Write a comment..." />
-                            <button class="btn btn-outline-secondary" @onclick="() => CommentAsync(post.Id)"
-                                    disabled="@(commenting.Contains(post.Id) || !HasComment(post.Id))">
-                                Comment
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            }
+            <PostList Posts="posts" />
         }
     }
 }
@@ -216,15 +166,7 @@ else
     private string? error;
     private bool loading = true;
     private bool joining;
-    private bool publishing;
-    private string newContent = "";
     private List<PostDto>? posts;
-    private readonly Dictionary<Guid, List<CommentDto>> comments = [];
-    private readonly Dictionary<Guid, string> commentDrafts = [];
-    private readonly HashSet<Guid> commenting = [];
-
-    private ImagePicker? picker;
-    private Dictionary<Guid, PostExtrasDto> extras = [];
     private Guid loadedGroupId;
     private string section = "posts";
 
@@ -235,29 +177,6 @@ else
     private string Active(string name) => section == name ? "is-active" : "";
 
     private void Open(string name) => section = name;
-private IReadOnlyList<MentionDto> MentionsOf(Guid postId)
-    => extras.TryGetValue(postId, out var e) ? e.Mentions ?? [] : [];
-
-private IReadOnlyList<MentionDto> CommentMentionsOf(Guid postId, Guid commentId)
-    => extras.TryGetValue(postId, out var e)
-        ? (e.CommentMentions ?? [])
-            .Where(m => m.CommentId == commentId)
-            .Select(m => new MentionDto(m.UserId, m.Label))
-            .ToList()
-        : [];
-
-private async Task RefreshExtrasAsync(Guid postId)
-{
-    try
-    {
-        foreach (var (id, value) in await PostsApi.GetExtrasAsync([postId]))
-            extras[id] = value;
-    }
-    catch (HttpRequestException)
-    {
-        // the comment is there, just without highlighting
-    }
-}
 
     // Keeps the open tab valid when the group changes or when our role changes
     // (joined, left, ownership transferred).
@@ -275,37 +194,6 @@ private async Task RefreshExtrasAsync(Guid postId)
         };
         if (!allowed)
             section = canSee ? "posts" : "details";
-    }
-
-    // ---------- Reactions and photos ----------
-
-    private IReadOnlyList<ReactionCountDto> CountsOf(Guid postId)
-        => extras.TryGetValue(postId, out var e) ? e.Reactions : [];
-
-    private string? MineOf(Guid postId)
-        => extras.TryGetValue(postId, out var e) ? e.MyReaction : null;
-
-    private IReadOnlyList<Guid> ImagesOf(Guid postId)
-        => extras.TryGetValue(postId, out var e) ? e.ImageIds : [];
-
-    // The reaction bar tells us the new counts: we just store them.
-    private void OnReacted(ReactionResultDto result)
-    {
-        extras[result.PostId] = extras.TryGetValue(result.PostId, out var current)
-            ? current with { Reactions = result.Reactions, MyReaction = result.MyReaction }
-            : new PostExtrasDto(result.PostId, result.Reactions, result.MyReaction, []);
-    }
-
-    private async Task<Dictionary<Guid, PostExtrasDto>> LoadExtrasAsync(IEnumerable<PostDto> list)
-    {
-        try
-        {
-            return await PostsApi.GetExtrasAsync(list.Select(p => p.Id));
-        }
-        catch (HttpRequestException)
-        {
-            return [];   // the posts still show, just without reactions or photos
-        }
     }
 
     // ---------- Loading ----------
@@ -365,13 +253,7 @@ private async Task RefreshExtrasAsync(Guid postId)
     {
         try
         {
-            posts = await GroupsApiPostsAsync();
-            foreach (var post in posts)
-            {
-                comments[post.Id] = await PostsApi.GetCommentsAsync(post.Id);
-                commentDrafts[post.Id] = "";
-            }
-            extras = await LoadExtrasAsync(posts);
+            posts = await Api.GetGroupPostsAsync(GroupId);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
         {
@@ -384,70 +266,7 @@ private async Task RefreshExtrasAsync(Guid postId)
         }
     }
 
-    private Task<List<PostDto>> GroupsApiPostsAsync()
-        => Api.GetGroupPostsAsync(GroupId);
-
     // ---------- Actions ----------
-
-    private async Task PublishAsync()
-    {
-        publishing = true;
-        error = null;
-        try
-        {
-            error = await PostsApi.ComposeAsync(newContent, GroupId, picker?.Images ?? []);
-            if (error is null)
-            {
-                newContent = "";
-                picker?.Clear();
-                await LoadPostsAsync();
-            }
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-        {
-            error = "Your session has expired. Please sign in again.";
-        }
-        catch (HttpRequestException)
-        {
-            error = "Cannot reach the API. Is it running?";
-        }
-        finally
-        {
-            publishing = false;
-        }
-    }
-
-    private bool HasComment(Guid postId)
-        => commentDrafts.TryGetValue(postId, out var content) && !string.IsNullOrWhiteSpace(content);
-
-    private async Task CommentAsync(Guid postId)
-    {
-        if (!commentDrafts.TryGetValue(postId, out var content)) return;
-        commenting.Add(postId);
-        error = null;
-        try
-        {
-            error = await PostsApi.CreateCommentAsync(postId, content);
-            if (error is null)
-            {
-                commentDrafts[postId] = "";
-                comments[postId] = await PostsApi.GetCommentsAsync(postId);
-await RefreshExtrasAsync(postId);
-            }
-        }
-        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
-        {
-            error = "Your session has expired. Please sign in again.";
-        }
-        catch (HttpRequestException)
-        {
-            error = "Cannot reach the API. Is it running?";
-        }
-        finally
-        {
-            commenting.Remove(postId);
-        }
-    }
 
     private async Task JoinAsync()
     {

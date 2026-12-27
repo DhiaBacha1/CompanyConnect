@@ -1,0 +1,50 @@
+@inject KudosApiClient Api
+
+@if (summary is not null && (summary.Total > 0 || !IsCurrentUser))
+{
+    <div class="border-top mt-4 pt-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h3 class="h5 mb-0">Kudos <span class="text-muted">@summary.Total</span></h3>
+            @if (!IsCurrentUser)
+            {
+                <a class="btn btn-primary btn-sm" href="/kudos?to=@UserId">Give kudos</a>
+            }
+            else
+            {
+                <a class="btn btn-soft btn-sm" href="/kudos?user=@UserId">Read them</a>
+            }
+        </div>
+        @if (summary.Badges.Count > 0)
+        {
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @foreach (var item in summary.Badges)
+                {
+                    var badge = KudosBadges.Find(item.Badge);
+                    <span class="reaction-chip">@badge.Emoji @badge.Label · @item.Count</span>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid UserId { get; set; }
+    [Parameter] public bool IsCurrentUser { get; set; }
+
+    private KudosSummaryDto? summary;
+    private Guid loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (UserId == loadedFor) return;
+        loadedFor = UserId;
+        try
+        {
+            summary = await Api.GetSummaryAsync(UserId);
+        }
+        catch (HttpRequestException)
+        {
+            summary = null;   // optional: the profile stays usable without it
+        }
+    }
+}

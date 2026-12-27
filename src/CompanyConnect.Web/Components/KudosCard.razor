@@ -1,0 +1,37 @@
+@{ var badge = KudosBadges.Find(Item.Badge); }
+<article class="social-card kudos-card">
+    <span class="kudos-emoji" aria-hidden="true">@badge.Emoji</span>
+    <div class="kudos-body">
+        <strong class="kudos-badge">@badge.Label</strong>
+        <p class="text-break mb-2">@Item.Message</p>
+        <div class="kudos-people">
+            <Avatar UserId="@Item.RecipientId" Name="@Item.RecipientName" Class="avatar-sm" />
+            <span>
+                <a class="author-link" href="/profile/@Item.RecipientId"><strong>@Item.RecipientName</strong></a>
+                <small class="text-muted">from <a class="author-link" href="/profile/@Item.SenderId">@Item.SenderName</a> · @Item.CreatedAt.ToLocalTime().ToString("d MMM")</small>
+            </span>
+        </div>
+        @if (OnDelete.HasDelegate)
+        {
+            <div class="mt-2">
+                @if (confirming)
+                {
+                    <span class="small me-2">Remove these kudos?</span>
+                    <button class="link-action link-danger me-2" @onclick="() => OnDelete.InvokeAsync(Item)">Yes</button>
+                    <button class="link-action" @onclick="() => confirming = false">No</button>
+                }
+                else
+                {
+                    <button class="link-action link-danger" @onclick="() => confirming = true">Remove</button>
+                }
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public KudosDto Item { get; set; } = null!;
+    [Parameter] public EventCallback<KudosDto> OnDelete { get; set; }
+
+    private bool confirming;
+}

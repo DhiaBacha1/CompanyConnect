@@ -32,6 +32,16 @@ public record AdminOverviewDto(
     List<ContributorDto> TopContributors,
     List<DepartmentStatDto> Departments);
 
+public record FeatureUsageDto(string Feature, int Current, int Previous);
+public record NamedCountDto(string Name, int Count);
+public record DepartmentParticipationDto(string Department, int Users, int ActiveUsers);
+public record CohortDto(DateOnly WeekStart, int Size, List<int?> Retained);
+public record AdminEngagementDto(
+    int Days, int StickinessPercent, int ActiveUsers, int Contributors, int InactiveUsers, int Posts,
+    int UnansweredPosts, int? MedianFirstResponseMinutes, List<FeatureUsageDto> Features,
+    List<NamedCountDto> KudosByBadge, List<DepartmentParticipationDto> Departments,
+    List<CohortDto> Cohorts, List<List<int>> Heatmap);
+
 public record AdminUserDto(
     Guid Id, string DisplayName, string Email, string Department, string JobTitle,
     DateTime CreatedAt, DateTime? LastSeenAt, int Posts, bool IsAdmin, bool IsDeactivated);
@@ -66,6 +76,9 @@ public class AdminApiClient(HttpClient http)
 {
     public Task<AdminOverviewDto?> GetOverviewAsync(int days, CancellationToken cancellationToken = default)
         => http.GetFromJsonOrDefaultAsync<AdminOverviewDto>($"api/admin/overview?days={days}", cancellationToken);
+
+    public Task<AdminEngagementDto?> GetEngagementAsync(int days)
+        => http.GetFromJsonOrDefaultAsync<AdminEngagementDto>($"api/admin/engagement?days={days}");
 
     public Task<PagedResult<AdminUserDto>?> GetUsersAsync(
         string? search, int page, int pageSize, CancellationToken cancellationToken = default)

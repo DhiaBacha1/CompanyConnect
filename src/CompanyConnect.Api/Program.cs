@@ -9,6 +9,7 @@ using System.Text;
 using CompanyConnect.Api;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,6 +72,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddHostedService<EventReminderWorker>();
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
@@ -110,6 +112,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });   // the process answers
+app.MapHealthChecks("/health/ready");                                                     // and the database too
 app.MapHub<NotificationsHub>("/hubs/notifications");
 
 app.Run();

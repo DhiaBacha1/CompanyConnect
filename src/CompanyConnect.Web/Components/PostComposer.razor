@@ -1,0 +1,110 @@
+@inject PostsApiClient Api
+
+<MentionInput @bind-Value="text" Rows="3" MaxLength="2000" Placeholder="@Placeholder" />
+
+@if (pollOpen)
+{
+    <div class="poll-editor">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small">Poll: your post is the question</strong>
+            <button type="button" class="link-action link-danger" @onclick="ClosePoll">Remove poll</button>
+        </div>
+        @for (var i = 0; i < options.Count; i++)
+        {
+            var option = options[i];
+            <input class="form-control mb-2" maxlength="100" placeholder="@($"Option {i + 1}")" aria-label="@($"Poll option {i + 1}")"
+                   @key="option" @bind="option.Text" />
+        }
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            @if (options.Count < 6)
+            {
+                <button type="button" class="btn btn-soft btn-sm" @onclick="() => options.Add(new PollOption())">Add an option</button>
+            }
+            <label class="small text-muted ms-auto" for="@selectId">Open for</label>
+            <select id="@selectId" class="form-select form-select-sm w-auto" @bind="days">
+                <option value="1">1 day</option>
+                <option value="3">3 days</option>
+                <option value="7">1 week</option>
+                <option value="14">2 weeks</option>
+                <option value="30">30 days</option>
+            </select>
+        </div>
+    </div>
+}
+
+<ImagePicker @ref="picker" />
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+    @if (!pollOpen)
+    {
+        <button type="button" class="btn btn-soft btn-sm" @onclick="() => pollOpen = true">📊 Add a poll</button>
+    }
+    <span class="text-muted small">@Audience</span>
+    <button class="btn btn-primary ms-auto" @onclick="PublishAsync" disabled="@(publishing || string.IsNullOrWhiteSpace(text))">
+        @(publishing ? "Publishing..." : "Publish")
+    </button>
+</div>
+@if (error is not null)
+{
+    <div class="text-danger mt-2" role="alert">@error</div>
+}
+
+@code {
+    private sealed class PollOption
+    {
+        public string Text { get; set; } = "";
+    }
+
+    [Parameter] public Guid? GroupId { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "";
+    [Parameter] public string Audience { get; set; } = "";
+    [Parameter] public EventCallback OnPublished { get; set; }
+
+    private readonly string selectId = $"poll-days-{Guid.NewGuid():N}";
+    private ImagePicker? picker;
+    private List<PollOption> options = [new(), new()];
+    private string text = "";
+    private int days = 7;
+    private bool pollOpen;
+    private bool publishing;
+    private string? error;
+
+    private void ClosePoll()
+    {
+        pollOpen = false;
+        options = [new(), new()];
+    }
+
+    private async Task PublishAsync()
+    {
+        if (publishing) return;
+        var answers = pollOpen ? options.Select(o => o.Text.Trim()).Where(o => o.Length > 0).ToList() : [];
+        if (pollOpen && answers.Count < 2)
+        {
+            error = "A poll needs at least 2 options.";
+            return;
+        }
+
+        publishing = true;
+        error = null;
+        try
+        {
+            error = await Api.ComposeAsync(text, GroupId, picker?.Images ?? [], answers, days);
+            if (error is null)
+            {
+                text = "";
+                picker?.Clear();
+                ClosePoll();
+                await OnPublished.InvokeAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            publishing = false;
+        }
+    }
+}

@@ -1,6 +1,6 @@
 ﻿<div class="social-card stat-card">
     <div class="stat-title">@Title</div>
-    <div class="stat-value">@Value.ToString("N0")</div>
+    <div class="stat-value">@Value.ToString("N0")@Suffix</div>
     @if (Delta() is { } delta)
     {
         <div class="stat-delta @delta.Css">@delta.Text</div>
@@ -14,6 +14,7 @@
 @code {
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public int Value { get; set; }
+    [Parameter] public string? Suffix { get; set; }
     [Parameter] public int? Previous { get; set; }   // value for the previous period (optional)
     [Parameter] public string? Hint { get; set; }
 
