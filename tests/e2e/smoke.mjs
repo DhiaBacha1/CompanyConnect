@@ -10,6 +10,13 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(15000);
 page.on('pageerror', e => problems.push(e.message));
 
+async function assertFits() {
+    const tooWide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] :
+        [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth)
+            .map(e => `${e.tagName}.${e.className}`));
+    assert.deepEqual(tooWide, [], `${page.url()} overflows on mobile`);
+}
+
 try {
     await page.goto(`${base}/register`);
     const create = page.getByRole('button', { name: 'Create account' });
@@ -48,16 +55,46 @@ try {
 
     await page.setViewportSize({ width: 390, height: 800 });
     await page.screenshot({ path: 'search-mobile.png' });
-    const tooWide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] :
-        [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth)
-            .map(e => `${e.tagName}.${e.className}`));
-    assert.deepEqual(tooWide, [], 'the page overflows on mobile');
+    await assertFits();
 
     // On a phone, the menu link leads to the search page.
     await page.locator('.nav-link', { hasText: 'Search' }).click();
     await page.locator('.app-main').getByRole('searchbox').fill('travel ready');
     await page.locator('.app-main').getByRole('searchbox').press('Enter');
     await page.locator('.search-section .post-card', { hasText: 'travel budget' }).first().waitFor();
+
+    // Calendar: create an event, change the answer, then find it in the month.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('.nav-link', { hasText: 'Events' }).click();
+    await page.getByRole('button', { name: 'New event' }).click();
+    await page.getByLabel('Title').fill('Team picnic');
+    await page.getByLabel('Location').fill('City park');
+    const soon = new Date(Date.now() + 2 * 86400000);
+    const stamp = hour => `${soon.toISOString().slice(0, 10)}T${hour}:00`;
+    await page.getByLabel('Starts').fill(stamp('12'));
+    await page.getByLabel('Starts').press('Tab');
+    await page.getByLabel('Ends').fill(stamp('14'));
+    await page.getByRole('button', { name: 'Save event' }).click();
+    await page.getByRole('heading', { name: 'Team picnic' }).waitFor();
+    await page.getByRole('heading', { name: '1 going' }).waitFor();
+    await page.getByText('12:00 – 14:00').waitFor();
+    await page.getByRole('button', { name: 'Maybe' }).click();
+    await page.getByRole('heading', { name: '0 going · 1 maybe' }).waitFor();
+    await page.getByRole('link', { name: 'Back to the calendar' }).click();
+    await page.getByRole('heading', { name: 'Events', exact: true }).waitFor();
+    if (soon.getUTCMonth() !== new Date().getUTCMonth())
+        await page.getByRole('button', { name: 'Next month' }).click();
+    await page.locator('.calendar-event', { hasText: 'Team picnic' }).first().waitFor();
+    await page.locator('.event-row', { hasText: 'Team picnic' }).waitFor();
+    await page.screenshot({ path: 'events-desktop.png', fullPage: true });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await assertFits();
+    await page.screenshot({ path: 'events-mobile.png', fullPage: true });
+    await page.locator('.event-row', { hasText: 'Team picnic' }).click();
+    await page.getByRole('button', { name: 'Cancel the event' }).click();
+    await page.getByRole('button', { name: 'Yes' }).click();
+    await page.waitForURL('**/events');
+
     assert.deepEqual(problems, []);
     console.log('Smoke test passed');
 } catch (error) {

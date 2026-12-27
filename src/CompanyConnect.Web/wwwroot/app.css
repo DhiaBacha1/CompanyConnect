@@ -688,3 +688,26 @@ button.nav-link {
 @media (max-width: 1000px) {
     .app-topbar .search-box { display: none; }   /* the Search link of the menu replaces it */
 }
+
+/* ---- Events ---- */
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--cc-border); border-radius: 12px; background: var(--cc-border); }
+.calendar-head { padding: 8px 4px; text-align: center; color: var(--cc-muted); background: var(--cc-surface); font-size: .75rem; font-weight: 700; }
+.calendar-day { display: flex; flex-direction: column; gap: 3px; min-height: 100px; padding: 5px; background: var(--cc-surface); }
+.calendar-day.is-outside { background: #f7f8fa; }
+.calendar-day.is-outside .calendar-number { color: var(--cc-muted); }
+.calendar-number { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; color: var(--cc-text); background: transparent; font-size: .82rem; font-weight: 650; }
+.calendar-number:hover { background: #e7f0ff; }
+.calendar-day.is-today .calendar-number { color: #fff; background: var(--cc-primary); }
+.calendar-event { overflow: hidden; padding: 2px 6px; border-radius: 6px; color: var(--cc-primary-dark); background: #e7f0ff; font-size: .75rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-event.is-going { color: #187a36; background: #dff6e5; }
+.calendar-more { padding-left: 6px; font-size: .72rem; }
+.event-row { height: auto; }
+.event-date { display: flex; flex: 0 0 52px; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 12px; color: var(--cc-primary); background: #e7f0ff; line-height: 1.15; }
+.event-date strong { font-size: 1.25rem; }
+.event-date small { font-size: .72rem; font-weight: 700; text-transform: uppercase; }
+@media (max-width: 700px) {
+    /* Too narrow for titles: coloured bars here, details in the list below. */
+    .calendar-day { min-height: 58px; padding: 3px; }
+    .calendar-event { height: 6px; padding: 0; font-size: 0; }
+    .calendar-more { display: none; }
+}

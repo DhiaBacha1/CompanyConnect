@@ -32,6 +32,9 @@ flowchart LR
 		Report((Signaler un contenu))
 		People((Rechercher des collègues))
 		Search((Rechercher dans la plateforme))
+		ViewEvents((Consulter le calendrier))
+		CreateEvent((Organiser un événement))
+		RespondEvent((Répondre à un événement))
 		Comment((Commenter une publication))
 		React((Réagir à une publication))
 		ViewGroups((Consulter les groupes))
@@ -73,6 +76,9 @@ flowchart LR
 	User --> Report
 	User --> People
 	User --> Search
+	User --> ViewEvents
+	User --> CreateEvent
+	User --> RespondEvent
 	User --> LeaveGroup
 	Owner -. est un .-> User
 	Owner --> Invite
@@ -93,6 +99,7 @@ flowchart LR
 	Publish -. déclenche .-> Notification
 	Comment -. déclenche .-> Notification
 	React -. déclenche .-> Notification
+	CreateEvent -. déclenche .-> Notification
 	Mention -. déclenche .-> Notification
 	Moderate -. déclenche .-> Notification
 	Invite -. déclenche .-> Notification

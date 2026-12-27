@@ -42,6 +42,8 @@ Toutes les commandes se lancent dans PowerShell, à la racine du dépôt.
    dotnet ef database update --project src/CompanyConnect.Infrastructure --startup-project src/CompanyConnect.Api
    ```
 
+   Cette commande applique en une seule fois toutes les migrations manquantes, dans l'ordre. Relancez-la après chaque mise à jour du code.
+
 4. Lancer l'API, puis l'interface dans un second terminal :
 
    ```powershell
@@ -68,3 +70,5 @@ dotnet test
 ## Configuration hors développement
 
 Les secrets utilisateur ne sont lus qu'en développement. Ailleurs, définir les variables d'environnement `Jwt__Key` (32 octets minimum), `ConnectionStrings__Default` et `Admin__Emails__0`.
+
+Les heures affichées sont celles du serveur de l'interface. Sur un serveur en UTC (Azure, par exemple), régler son fuseau horaire : `WEBSITE_TIME_ZONE` sur App Service pour Windows, `TZ=Africa/Tunis` sous Linux.

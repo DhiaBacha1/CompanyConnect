@@ -24,6 +24,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
     public DbSet<PostTag> PostTags => Set<PostTag>();
 
+    public DbSet<SocialEvent> SocialEvents => Set<SocialEvent>();
+    public DbSet<EventAttendee> EventAttendees => Set<EventAttendee>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -153,6 +156,28 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(x => new { x.GroupId, x.LeftAt });
             // Deleting a group deletes its departure log too.
             e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<SocialEvent>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(2000).IsRequired();
+            e.Property(x => x.Location).HasMaxLength(200).IsRequired();
+            e.HasOne(x => x.Organizer).WithMany().HasForeignKey(x => x.OrganizerId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.StartsAt);
+        });
+
+        b.Entity<EventAttendee>(e =>
+        {
+            e.HasKey(x => new { x.EventId, x.UserId });   // one answer per person
+            e.Property(x => x.Response).HasConversion<string>().HasMaxLength(20);
+            e.HasOne(x => x.Event).WithMany().HasForeignKey(x => x.EventId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         b.Entity<ContentReport>(e =>

@@ -226,6 +226,7 @@ public sealed class CommunityService(AppDbContext db, ICurrentUser currentUser) 
             await db.Posts.Where(p => p.GroupId == groupId).ExecuteDeleteAsync(ct);
         }
 
+        await db.SocialEvents.Where(e => e.GroupId == groupId).ExecuteDeleteAsync(ct);   // and their attendees
         await db.GroupInvitations.Where(i => i.GroupId == groupId).ExecuteDeleteAsync(ct);
         await db.GroupMembers.Where(m => m.GroupId == groupId).ExecuteDeleteAsync(ct);
 

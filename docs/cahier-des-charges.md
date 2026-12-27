@@ -124,7 +124,17 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | SEARCH-01 | Rechercher à la fois des personnes, des groupes, des hashtags et des publications. | Moyenne | Implémenté |
 | SEARCH-02 | Exclure les publications masquées et celles des groupes privés dont on n’est pas membre. | Haute | Implémenté |
 
-### 4.7 Administration et modération
+### 4.7 Événements
+
+| Référence | Exigence | Priorité | État |
+|---|---|---:|---|
+| EVENT-01 | Consulter un calendrier mensuel des événements. | Moyenne | Implémenté |
+| EVENT-02 | Créer un événement ouvert à tous ou réservé à un de ses groupes. | Moyenne | Implémenté |
+| EVENT-03 | Répondre « Going », « Maybe » ou « Can't go » et voir les participants. | Moyenne | Implémenté |
+| EVENT-04 | Modifier ou annuler son événement, avec notification des participants. | Moyenne | Implémenté |
+| EVENT-05 | Recevoir un rappel dans les 24 heures qui précèdent l’événement. | Moyenne | Implémenté |
+
+### 4.8 Administration et modération
 
 | Référence | Exigence | Priorité | État |
 |---|---|---:|---|
@@ -214,6 +224,7 @@ Les principales données fonctionnelles sont :
 - image de publication et photo de profil ;
 - mention et hashtag ;
 - signalement ;
+- événement et réponse des participants ;
 - événement d’activité ;
 - notification.
 
@@ -249,6 +260,9 @@ Les relations et suppressions en cascade doivent être configurées pour éviter
 | GET | `/api/admin/overview` | Consulter le tableau de bord administrateur |
 | GET | `/api/admin/groups` | Consulter l’activité des groupes |
 | GET | `/api/admin/reports` | Consulter les signalements |
+| GET/POST | `/api/events` | Consulter le calendrier ou créer un événement |
+| GET/PUT/DELETE | `/api/events/{id}` | Consulter, modifier ou annuler un événement |
+| PUT | `/api/events/{id}/response` | Répondre à un événement |
 | GET | `/api/notifications` | Consulter les notifications |
 | POST | `/api/notifications/{id}/read` | Marquer une notification comme lue |
 | GET | `/hubs/notifications` | Connexion SignalR |
@@ -287,11 +301,10 @@ La recette doit vérifier au minimum :
 ## 12. Évolutions recommandées
 
 1. Ajouter la réinitialisation du mot de passe oublié.
-2. Ajouter un calendrier d’événements sociaux.
-3. Ajouter les relations entre utilisateurs et les suggestions.
-4. Ajouter la messagerie privée temps réel.
-5. Ajouter les refresh tokens et une gestion de session renforcée.
-6. Déployer l’application et la base de données sur Azure.
+2. Ajouter les relations entre utilisateurs et les suggestions.
+3. Ajouter la messagerie privée temps réel.
+4. Ajouter les refresh tokens et une gestion de session renforcée.
+5. Déployer l’application et la base de données sur Azure.
 
 ## 13. Critères d’acceptation
 

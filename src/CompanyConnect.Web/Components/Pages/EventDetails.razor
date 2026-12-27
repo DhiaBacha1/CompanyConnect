@@ -1,0 +1,195 @@
+@page "/events/{EventId:guid}"
+@inject EventsApiClient Api
+@inject AuthTokenStore AuthTokenStore
+@inject NavigationManager Navigation
+
+<PageTitle>@(details?.Event.Title ?? "Event")</PageTitle>
+
+<p><a class="text-muted" href="/events">&larr; Back to the calendar</a></p>
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+
+@if (loading)
+{
+    <div class="social-card empty-state">Loading the event...</div>
+}
+else if (details is null)
+{
+    @if (error is null)
+    {
+        <div class="social-card empty-state">This event does not exist, or it is reserved for a group.</div>
+    }
+}
+else if (editing)
+{
+    <EventForm Existing="details.Event" OnSaved="OnSavedAsync" OnCancel="() => editing = false" />
+}
+else
+{
+    var e = details.Event;
+    <div class="social-card mb-4">
+        <div class="social-card-body">
+            <div class="d-flex align-items-start gap-3">
+                <span class="event-date"><strong>@e.LocalStart.Day</strong><small>@e.LocalStart.ToString("MMM")</small></span>
+                <div style="min-width:0">
+                    <h1 class="h3 mb-1 text-break">@e.Title</h1>
+                    <div>@e.When</div>
+                    @if (e.Location.Length > 0)
+                    {
+                        <div class="text-break">@e.Location</div>
+                    }
+                    <div class="text-muted small mt-1">
+                        Organized by <a class="author-link" href="/profile/@e.OrganizerId">@e.OrganizerName</a>
+                        @if (e.GroupId is not null)
+                        {
+                            <text> · <a href="/groups/@e.GroupId">@e.GroupName</a></text>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @if (e.Description.Length > 0)
+            {
+                <p class="post-content text-break">@e.Description</p>
+            }
+
+            @if (IsOver)
+            {
+                <p class="text-muted mt-3 mb-0">This event is over.</p>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2 mt-3" role="group" aria-label="Your answer">
+                    @foreach (var (value, label) in Answers)
+                    {
+                        <button class="btn btn-sm @(e.MyResponse == value ? "btn-primary" : "btn-soft")" disabled="@busy"
+                                aria-pressed="@(e.MyResponse == value ? "true" : "false")"
+                                @onclick="() => RespondAsync(value)">@label</button>
+                    }
+                </div>
+            }
+
+            @if (IsOrganizer || AuthTokenStore.IsAdmin)
+            {
+                <div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">
+                    @if (IsOrganizer && !IsOver)
+                    {
+                        <button class="btn btn-soft btn-sm" @onclick="() => editing = true">Edit</button>
+                    }
+                    @if (confirming)
+                    {
+                        <span class="align-self-center small">@(IsOver ? "Delete this event?" : "Cancel this event and tell the attendees?")</span>
+                        <button class="btn btn-danger btn-sm" disabled="@busy" @onclick="DeleteAsync">Yes</button>
+                        <button class="btn btn-soft btn-sm" @onclick="() => confirming = false">No</button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-outline-danger btn-sm" @onclick="() => confirming = true">@(IsOver ? "Delete" : "Cancel the event")</button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <h2 class="h5 mb-3">@e.GoingCount going@(e.MaybeCount > 0 ? $" · {e.MaybeCount} maybe" : "")</h2>
+    <div class="row g-3">
+        @foreach (var person in details.Attendees)
+        {
+            <div class="col-md-6 col-xl-4" @key="person.UserId">
+                <a class="social-card search-hit" href="/profile/@person.UserId">
+                    <Avatar UserId="@person.UserId" Name="@person.DisplayName" Class="avatar-sm" />
+                    <span class="search-hit-text"><strong>@person.DisplayName</strong></span>
+                    @if (person.Response == "Maybe")
+                    {
+                        <span class="badge badge-private">Maybe</span>
+                    }
+                </a>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private static readonly (string Value, string Label)[] Answers =
+        [("Going", "Going"), ("Maybe", "Maybe"), ("Declined", "Can't go")];
+
+    [Parameter] public Guid EventId { get; set; }
+
+    private EventDetailsDto? details;
+    private Guid loadedFor;
+    private bool loading = true;
+    private bool editing;
+    private bool confirming;
+    private bool busy;
+    private string? error;
+
+    private bool IsOrganizer => details is not null && details.Event.OrganizerId == AuthTokenStore.UserId;
+    private bool IsOver => details is not null && details.Event.LocalEnd <= DateTime.Now;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (EventId == loadedFor) return;
+        loadedFor = EventId;
+        editing = confirming = false;
+        loading = true;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            details = await Api.GetEventAsync(EventId);
+            error = null;
+        }
+        catch (HttpRequestException ex)
+        {
+            error = ex.StatusCode is System.Net.HttpStatusCode.Unauthorized
+                ? "Your session has expired. Please sign in again."
+                : "The event could not be loaded.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private Task RespondAsync(string answer) => RunAsync(async () =>
+    {
+        error = await Api.RespondAsync(EventId, answer);
+        if (error is null) await LoadAsync();
+    });
+
+    private Task DeleteAsync() => RunAsync(async () =>
+    {
+        error = await Api.DeleteAsync(EventId);
+        if (error is null) Navigation.NavigateTo("/events");
+    });
+
+    private async Task OnSavedAsync(EventDto saved)
+    {
+        editing = false;
+        await LoadAsync();
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

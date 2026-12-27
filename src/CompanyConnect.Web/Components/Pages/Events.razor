@@ -1,0 +1,148 @@
+@page "/events"
+@using System.Globalization
+@inject EventsApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>Events</PageTitle>
+
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-2">
+    <div>
+        <h1>Events</h1>
+        <p>Meetups, workshops and celebrations of your community.</p>
+    </div>
+    <button class="btn btn-primary" @onclick="() => OpenForm(null)">New event</button>
+</div>
+
+@if (formOpen)
+{
+    <EventForm @key="formDay" Day="formDay" OnSaved="OnSaved" OnCancel="() => formOpen = false" />
+}
+
+<div class="social-card mb-4">
+    <div class="social-card-body">
+        <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h5 mb-0" aria-live="polite">@month.ToString("MMMM yyyy")</h2>
+            <div class="d-flex gap-2">
+                <button class="btn btn-soft btn-sm" aria-label="Previous month" @onclick="() => ShowAsync(month.AddMonths(-1))">&larr;</button>
+                <button class="btn btn-soft btn-sm" @onclick="() => ShowAsync(DateTime.Today)">Today</button>
+                <button class="btn btn-soft btn-sm" aria-label="Next month" @onclick="() => ShowAsync(month.AddMonths(1))">&rarr;</button>
+            </div>
+        </div>
+
+        @if (error is not null)
+        {
+            <p class="text-danger" role="alert">@error</p>
+        }
+
+        <div class="calendar">
+            @foreach (var name in DayNames)
+            {
+                <div class="calendar-head">@name</div>
+            }
+            @for (var i = 0; i < 42; i++)
+            {
+                var day = gridStart.AddDays(i);
+                var today = EventsOf(day);
+                <div class="calendar-day @(day.Month == month.Month ? "" : "is-outside") @(day == DateTime.Today ? "is-today" : "")" @key="day">
+                    <button class="calendar-number" aria-label="@($"Add an event on {day:d MMMM}")" @onclick="() => OpenForm(day)">@day.Day</button>
+                    @foreach (var e in today.Take(3))
+                    {
+                        <a class="calendar-event @(e.MyResponse == "Going" ? "is-going" : "")" href="/events/@e.Id" title="@e.Title">
+                            @(e.LocalStart.Date == day ? e.LocalStart.ToString("HH:mm ") : "")@e.Title
+                        </a>
+                    }
+                    @if (today.Count > 3)
+                    {
+                        <small class="calendar-more text-muted">+@(today.Count - 3) more</small>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 mb-3">In @month.ToString("MMMM")</h2>
+@if (events is null)
+{
+    <div class="social-card empty-state">Loading events...</div>
+}
+else if (!MonthEvents.Any())
+{
+    <div class="social-card empty-state">No event this month. Why not create the first one?</div>
+}
+else
+{
+    @foreach (var e in MonthEvents)
+    {
+        <a class="social-card search-hit event-row mb-3" href="/events/@e.Id" @key="e.Id">
+            <span class="event-date"><strong>@e.LocalStart.Day</strong><small>@e.LocalStart.ToString("MMM")</small></span>
+            <span class="search-hit-text">
+                <strong>@e.Title</strong>
+                <small>@e.When</small>
+                <small>@string.Join(" · ", new[] { e.Location, e.GroupName, $"{e.GoingCount} going" }.Where(s => !string.IsNullOrWhiteSpace(s)))</small>
+            </span>
+            @if (e.MyResponse is "Going" or "Maybe")
+            {
+                <span class="badge @(e.MyResponse == "Going" ? "badge-public" : "badge-private")">@e.MyResponse</span>
+            }
+        </a>
+    }
+}
+
+@code {
+    private static readonly string[] DayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+    private List<EventDto>? events;
+    private DateTime month = FirstOfMonth(DateTime.Today);
+    private DateTime gridStart = GridStart(FirstOfMonth(DateTime.Today));
+    private bool formOpen;
+    private DateTime? formDay;
+    private int request;
+    private string? error;
+
+    private IEnumerable<EventDto> MonthEvents
+        => (events ?? []).Where(e => e.LocalStart < month.AddMonths(1) && e.LocalEnd > month);
+
+    private static DateTime FirstOfMonth(DateTime day) => new(day.Year, day.Month, 1);
+
+    // The Monday on or before the first of the month.
+    private static DateTime GridStart(DateTime first) => first.AddDays(-(((int)first.DayOfWeek + 6) % 7));
+
+    private List<EventDto> EventsOf(DateTime day)
+        => (events ?? []).Where(e => e.LocalStart < day.AddDays(1) && e.LocalEnd > day).ToList();
+
+    protected override Task OnInitializedAsync() => ShowAsync(month);
+
+    private async Task ShowAsync(DateTime day)
+    {
+        var current = ++request;   // when clicking fast, only the last month counts
+        month = FirstOfMonth(day);
+        gridStart = GridStart(month);
+        events = null;
+        error = null;
+        try
+        {
+            var found = await Api.GetEventsAsync(gridStart, gridStart.AddDays(42));
+            if (current == request) events = found;
+        }
+        catch (HttpRequestException ex)
+        {
+            if (current != request) return;
+            events = [];
+            error = ex.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "Your session has expired. Please sign in again.",
+                null => "Cannot reach the API. Is it running?",
+                _ => "The events could not be loaded."
+            };
+        }
+    }
+
+    private void OpenForm(DateTime? day)
+    {
+        formDay = day;
+        formOpen = true;
+    }
+
+    private void OnSaved(EventDto saved) => Navigation.NavigateTo($"/events/{saved.Id}");
+}

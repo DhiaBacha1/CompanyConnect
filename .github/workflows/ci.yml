@@ -43,6 +43,8 @@ jobs:
       - name: Create the database
         run: |
           dotnet tool install --global dotnet-ef
+          # Fails when an entity has changed without its migration.
+          dotnet ef migrations has-pending-model-changes --no-build --project src/CompanyConnect.Infrastructure --startup-project src/CompanyConnect.Api
           for i in $(seq 12); do
             dotnet ef database update --no-build --project src/CompanyConnect.Infrastructure --startup-project src/CompanyConnect.Api && exit 0
             sleep 5

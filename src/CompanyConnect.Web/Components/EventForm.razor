@@ -1,0 +1,139 @@
+@inject EventsApiClient Api
+@inject GroupsApiClient GroupsApi
+
+<form class="social-card mb-4" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+    <div class="social-card-body">
+        <h2 class="h5 mb-3">@(Existing is null ? "New event" : "Edit the event")</h2>
+        <div class="row g-3">
+            <div class="col-12">
+                <label class="form-label" for="event-title">Title</label>
+                <input id="event-title" class="form-control" maxlength="150" @bind="title" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="event-start">Starts</label>
+                <input id="event-start" class="form-control" type="datetime-local"
+                       @bind="start" @bind:format="yyyy-MM-ddTHH:mm" @bind:after="KeepDuration" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="event-end">Ends</label>
+                <input id="event-end" class="form-control" type="datetime-local"
+                       @bind="end" @bind:format="yyyy-MM-ddTHH:mm" />
+            </div>
+            <div class="@(Existing is null ? "col-md-6" : "col-12")">
+                <label class="form-label" for="event-location">Location</label>
+                <input id="event-location" class="form-control" maxlength="200" placeholder="Room, address or link" @bind="location" />
+            </div>
+            @if (Existing is null)
+            {
+                <div class="col-md-6">
+                    <label class="form-label" for="event-group">Open to</label>
+                    <select id="event-group" class="form-select" @bind="groupId">
+                        <option value="">Everyone</option>
+                        @foreach (var group in groups)
+                        {
+                            <option value="@group.Id">@group.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            <div class="col-12">
+                <label class="form-label" for="event-description">Description</label>
+                <textarea id="event-description" class="form-control" rows="3" maxlength="2000" @bind="description"></textarea>
+            </div>
+        </div>
+        @if (error is not null)
+        {
+            <p class="text-danger mt-3 mb-0" role="alert">@error</p>
+        }
+        <div class="d-flex gap-2 mt-3">
+            <button class="btn btn-primary" type="submit" disabled="@saving">@(saving ? "Saving..." : "Save event")</button>
+            <button class="btn btn-soft" type="button" @onclick="OnCancel">Close</button>
+        </div>
+    </div>
+</form>
+
+@code {
+    [Parameter] public EventDto? Existing { get; set; }
+    [Parameter] public DateTime? Day { get; set; }
+    [Parameter] public EventCallback<EventDto> OnSaved { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private List<GroupDto> groups = [];
+    private string title = "";
+    private string description = "";
+    private string location = "";
+    private string groupId = "";
+    private DateTime start;
+    private DateTime end;
+    private TimeSpan duration = TimeSpan.FromHours(1);
+    private DateTime previousStart;
+    private bool saving;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Existing is not null)
+        {
+            title = Existing.Title;
+            description = Existing.Description;
+            location = Existing.Location;
+            start = Existing.LocalStart;
+            end = Existing.LocalEnd;
+        }
+        else
+        {
+            start = (Day ?? DateTime.Today.AddDays(1)).Date.AddHours(9);
+            end = start + duration;
+        }
+        previousStart = start;
+
+        if (Existing is null)
+        {
+            try
+            {
+                groups = (await GroupsApi.GetGroupsAsync()).Where(g => g.IsMember).ToList();
+            }
+            catch (HttpRequestException)
+            {
+                error = "Your groups could not be loaded.";
+            }
+        }
+    }
+
+    // Moving the start moves the end, as calendars usually do.
+    private void KeepDuration()
+    {
+        if (end > previousStart) duration = end - previousStart;
+        if (start != default && start < DateTime.MaxValue - duration) end = start + duration;
+        previousStart = start;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (saving) return;
+        if (string.IsNullOrWhiteSpace(title) || start == default || end == default)
+        {
+            error = "The title, the start and the end are required.";
+            return;
+        }
+
+        saving = true;
+        error = null;
+        try
+        {
+            var (saved, message) = await Api.SaveAsync(Existing?.Id, new SaveEventRequest(
+                title, description, location, start.ToUniversalTime(), end.ToUniversalTime(),
+                Guid.TryParse(groupId, out var id) ? id : null));
+            error = message;
+            if (saved is not null) await OnSaved.InvokeAsync(saved);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}
