@@ -12,12 +12,12 @@
             <div class="col-md-6">
                 <label class="form-label" for="event-start">Starts</label>
                 <input id="event-start" class="form-control" type="datetime-local"
-                       @bind="start" @bind:format="yyyy-MM-ddTHH:mm" @bind:after="KeepDuration" />
+                       @bind="start" @bind:after="KeepDuration" />
             </div>
             <div class="col-md-6">
                 <label class="form-label" for="event-end">Ends</label>
                 <input id="event-end" class="form-control" type="datetime-local"
-                       @bind="end" @bind:format="yyyy-MM-ddTHH:mm" />
+                       @bind="end" />
             </div>
             <div class="@(Existing is null ? "col-md-6" : "col-12")">
                 <label class="form-label" for="event-location">Location</label>
