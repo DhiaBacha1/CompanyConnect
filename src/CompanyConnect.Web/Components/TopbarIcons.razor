@@ -37,7 +37,13 @@
     private static string Short(int count) => count > 99 ? "99+" : count.ToString();
     private static string Label(string name, int count) => count == 0 ? name : $"{name}, {count} unread";
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        Counters.Changed += Refresh;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
 
     private async Task ToggleAsync()
     {
@@ -61,5 +67,9 @@
         StateHasChanged();
     });
 
-    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+    public void Dispose()
+    {
+        Counters.Changed -= Refresh;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
 }
