@@ -194,16 +194,17 @@ try {
     other.on('pageerror', e => problems.push(e.message));
     await other.goto(`${base}/login`);
     const signIn = other.getByRole('button', { name: 'Sign in' });
-    for (let i = 0; i < 20 && other.url().includes('/login'); i++) {
+    // Same as in register(): retry until Blazor is connected and the button is enabled.
+    for (let i = 0; i < 20 && !(await signIn.isEnabled()); i++) {
         await other.getByPlaceholder('Email').fill('');
         await other.getByPlaceholder('Email').fill('smoke-admin@example.com');
         await other.getByPlaceholder('Password').fill('');
         await other.getByPlaceholder('Password').fill('Smoke-Test-1!');
         await other.getByPlaceholder('Password').press('Tab');
-        if (await signIn.isEnabled().catch(() => false)) await signIn.click().catch(() => { });
-        await other.waitForTimeout(700);
+        await other.waitForTimeout(500);
     }
-    await other.locator('.feed-layout').waitFor();
+    await signIn.click();
+    await other.locator('.topbar-chat').waitFor();
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.locator('.nav-link', { hasText: 'People' }).click();
