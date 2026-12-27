@@ -6,7 +6,7 @@
 @inject AuthTokenStore Auth
 @inject IJSRuntime JS
 
-<PageTitle>Admin dashboard</PageTitle>
+<PageTitle>Admin dashboard · 5CA Connect</PageTitle>
 
 <div class="page-heading">
     <h1>Admin dashboard</h1>
@@ -318,7 +318,7 @@ else
         labels = o.Daily.Select(d => d.Date.ToString("MMM d", CultureInfo.InvariantCulture)).ToList();
         activeSeries =
         [
-            new ChartSeries("Active users", o.Daily.Select(d => d.ActiveUsers).ToList(), "#2563eb")
+            new ChartSeries("Active users", o.Daily.Select(d => d.ActiveUsers).ToList(), "#266eff")
         ];
         activitySeries =
         [
@@ -359,7 +359,7 @@ else
               .Append(d.Reactions).Append('\n');
         }
 
-        await JS.InvokeVoidAsync("companyConnectDownload", $"companyconnect-daily-{overview.Days}d.csv", sb.ToString());
+        await JS.InvokeVoidAsync("companyConnectDownload", $"5ca-connect-daily-{overview.Days}d.csv", sb.ToString());
     }
 
     private async Task LoadPeopleAsync()

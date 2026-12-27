@@ -3,7 +3,7 @@
 @using CompanyConnect.Web
 @inject ProfileApiClient Api
 
-<PageTitle>@(profile?.DisplayName ?? "Profile")</PageTitle>
+<PageTitle>@(profile?.DisplayName ?? "Profile") · 5CA Connect</PageTitle>
 
 <div class="page-heading">
     <h1>@(profile is { IsCurrentUser: false } ? "Profile" : "My profile")</h1>

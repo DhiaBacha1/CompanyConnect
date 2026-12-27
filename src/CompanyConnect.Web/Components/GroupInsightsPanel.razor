@@ -288,10 +288,10 @@ else
         ];
         membersSeries =
         [
-            new ChartSeries("Members", d.Daily.Select(x => x.Members).ToList(), "#2563eb"),
+            new ChartSeries("Members", d.Daily.Select(x => x.Members).ToList(), "#266eff"),
             new ChartSeries("Active members", d.Daily.Select(x => x.ActiveMembers).ToList(), "#16a34a")
         ];
-        hourSeries = [new ChartSeries("Activity", d.ActivityByHour.ToList(), "#2563eb")];
+        hourSeries = [new ChartSeries("Activity", d.ActivityByHour.ToList(), "#266eff")];
         weekdayBars = d.ActivityByWeekday
             .Select((count, index) => new BarItem(Weekdays[index], count))
             .ToList();

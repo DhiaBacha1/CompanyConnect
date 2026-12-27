@@ -2,15 +2,15 @@
 @inject AuthApiClient Auth
 @inject NavigationManager Navigation
 
-<PageTitle>Login</PageTitle>
+<PageTitle>Login · 5CA Connect</PageTitle>
 
 <div class="auth-panel social-card">
+    <div class="auth-hero">
+        <BrandMark Class="mx-auto mb-3" />
+        <h1 class="h3">Welcome back</h1>
+        <p>Sign in to your 5CA Connect community.</p>
+    </div>
     <div class="social-card-body">
-        <div class="text-center mb-4">
-            <div class="brand-icon mx-auto mb-3">C</div>
-            <h1 class="h3">Welcome back</h1>
-            <p class="text-muted">Sign in to your CompanyConnect community.</p>
-        </div>
         <input class="form-control mb-3" type="email" placeholder="Email" @bind="email" />
         <input class="form-control mb-3" type="password" placeholder="Password" @bind="password" />
         <button class="btn btn-primary w-100" @onclick="LoginAsync"

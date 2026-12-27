@@ -1,4 +1,4 @@
-# Diagramme de cas d’utilisation — CompanyConnect
+# Diagramme de cas d’utilisation — 5CA Connect
 
 ## Acteurs
 
@@ -18,7 +18,7 @@ flowchart LR
 	Notification[Service de notification\nSignalR]
 	Admin[Administrateur système]
 
-	subgraph CC[CompanyConnect]
+	subgraph CC["5CA Connect"]
 		Register((Créer un compte))
 		Login((Se connecter))
 		Logout((Se déconnecter))

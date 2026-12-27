@@ -3,17 +3,17 @@
 @inject PostsApiClient Api
 @inject AuthTokenStore AuthTokenStore
 
-<PageTitle>Feed</PageTitle>
+<PageTitle>Feed · 5CA Connect</PageTitle>
 
 <div class="page-heading">
     <h1>News feed</h1>
-    <p>Good to see you, @(AuthTokenStore.DisplayName ?? "there"). Stay connected with your company community.</p>
+    <p>Good to see you, @(AuthTokenStore.DisplayName ?? "there"). Stay connected with your 5CA community.</p>
 </div>
 
 <div class="social-card composer">
     <div class="social-card-body">
         <div class="composer-header">
-            <div class="avatar">CC</div>
+            <Avatar UserId="@(AuthTokenStore.UserId ?? Guid.Empty)" Name="@AuthTokenStore.DisplayName" />
             <div>
                 <strong>Create a post</strong>
                 <div class="text-muted small">Share an update with your colleagues</div>
@@ -23,7 +23,7 @@
                       Placeholder="What's on your mind? Mention people with @@name and add #topics" />
         <ImagePicker @ref="picker" />
         <div class="d-flex justify-content-between align-items-center mt-3">
-            <span class="text-muted small">Visible to your CompanyConnect community</span>
+            <span class="text-muted small">Visible to your 5CA community</span>
             <button class="btn btn-primary" @onclick="PublishAsync"
                     disabled="@(publishing || string.IsNullOrWhiteSpace(newContent))">
                 @(publishing ? "Publishing..." : "Publish")
@@ -66,7 +66,7 @@ else
                     <a class="author-link" href="/profile/@post.AuthorId"><Avatar UserId="@post.AuthorId" Name="@post.AuthorName" Class="avatar-sm" /></a>
                     <div class="author-meta">
                         <a class="author-link" href="/profile/@post.AuthorId"><span class="author-name">@post.AuthorName</span></a>
-                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · CompanyConnect@(post.EditedAt is null ? "" : " · edited")</span>
+                        <span class="post-time">@post.CreatedAt.ToLocalTime().ToString("g") · 5CA Connect@(post.EditedAt is null ? "" : " · edited")</span>
                     </div>
                 </div>
 

@@ -1,4 +1,6 @@
-# CompanyConnect
+# 5CA Connect
+
+> Le code garde son nom technique `CompanyConnect` (projets, base de données, secrets).
 
 Réseau social interne d'entreprise : publications avec images, réactions, commentaires, mentions, hashtags, groupes, notifications en temps réel, modération et tableaux de bord.
 

@@ -1,4 +1,4 @@
-# Cahier des charges — CompanyConnect
+# Cahier des charges — 5CA Connect
 
 **Version :** 1.1  
 **Date :** 2026  
@@ -6,7 +6,7 @@
 
 ## 1. Présentation du projet
 
-CompanyConnect est une plateforme sociale destinée à faciliter les échanges au sein d’une entreprise. Elle permet aux utilisateurs de publier des messages, commenter et réagir aux publications, rejoindre des groupes publics ou privés, recevoir des invitations et suivre leurs notifications.
+5CA Connect est une plateforme sociale destinée à faciliter les échanges au sein d’une entreprise. Elle permet aux utilisateurs de publier des messages, commenter et réagir aux publications, rejoindre des groupes publics ou privés, recevoir des invitations et suivre leurs notifications.
 
 L’application repose sur une interface web moderne en Blazor et une API ASP.NET Core sécurisée par JWT.
 
@@ -20,7 +20,7 @@ Les équipes ont besoin d’un espace unique pour :
 - centraliser les invitations, interactions et notifications ;
 - disposer d’une expérience accessible depuis un navigateur web.
 
-CompanyConnect répond à ce besoin avec une solution interne, contrôlée et extensible.
+5CA Connect répond à ce besoin avec une solution interne, contrôlée et extensible.
 
 ## 3. Objectifs
 
