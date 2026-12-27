@@ -120,7 +120,8 @@ public sealed class PrivateGroupAccessTests : IDisposable
     }
 
     private CommentRepository Comments(User user) => new(db, new CurrentUser(user));
-    private PostExtrasService Extras(User user) => new(db, new CurrentUser(user), new NoNotifications());
+    private PostExtrasService Extras(User user) => new(db, new CurrentUser(user), new NoNotifications(),
+        new MemoryPhotoStore(), new MediaLinks("test", TimeProvider.System));
 
     public void Dispose()
     {
