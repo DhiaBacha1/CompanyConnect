@@ -48,7 +48,7 @@ try {
     const dot = { name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') };
     await page.locator('.composer textarea').fill('Look at this photo');
     await page.locator('.composer input[type=file]').setInputFiles(dot);
-    await page.locator('.composer img').first().waitFor();
+    await page.locator('.picker-item').waitFor();
     await page.getByRole('button', { name: 'Publish' }).click();
     const photo = page.locator('.post-card', { hasText: 'Look at this photo' }).locator('.post-images img');
     await photo.waitFor();
