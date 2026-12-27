@@ -27,11 +27,14 @@ public record PostExtrasDto(
     Guid PostId,
     IReadOnlyList<ReactionCountDto> Reactions,
     string? MyReaction,
-    IReadOnlyList<Guid> ImageIds,
+    IReadOnlyList<PostImageLink> Images,
     IReadOnlyList<MentionDto>? Mentions = null,
     IReadOnlyList<CommentMentionDto>? CommentMentions = null,
     PollDto? Poll = null,
     bool Saved = false);
+
+// The token opens this photo for a few hours (see MediaLinks).
+public record PostImageLink(Guid Id, string Token);
 
 public record UploadedImage(byte[] Data, string FileName);
 

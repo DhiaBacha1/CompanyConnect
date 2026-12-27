@@ -3,6 +3,7 @@ using CompanyConnect.Application.Posts;
 using CompanyConnect.Application.Groups;
 using CompanyConnect.Infrastructure;
 using CompanyConnect.Application.Notifications;
+using CompanyConnect.Application.Media;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -77,6 +78,8 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 builder.Services.AddOpenApi();
 
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Default")!);
+builder.Services.AddPhotoStorage(builder.Configuration);
+builder.Services.AddSingleton(services => new MediaLinks(jwtKey, services.GetRequiredService<TimeProvider>()));
 builder.Services.AddScoped<CreatePostHandler>();
 builder.Services.AddScoped<GetFeedHandler>();
 builder.Services.AddScoped<CreateCommentHandler>();

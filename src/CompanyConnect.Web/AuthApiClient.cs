@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
 
 namespace CompanyConnect.Web;
 
-public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName, bool IsAdmin = false);
+public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName, bool IsAdmin = false, string? MediaToken = null);
 public class AuthTokenStore(ProtectedSessionStorage storage)
 {
     private const string StorageKey = "companyconnect.auth";
@@ -14,6 +14,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
     public string? DisplayName { get; private set; }
     public bool IsAdmin { get; private set; }
     public Guid? UserId { get; private set; }
+    public string? MediaToken { get; private set; }   // opens the profile pictures
     public bool IsAuthenticated => !string.IsNullOrWhiteSpace(Token);
     public bool IsReady { get; private set; }
     public bool PersistentClearPending => persistentClearPending;
@@ -24,6 +25,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
         DisplayName = response.DisplayName;
         UserId = response.UserId;
         IsAdmin = response.IsAdmin;
+        MediaToken = response.MediaToken;
         persistentClearPending = false;
         restored = true;
         IsReady = true;
@@ -43,6 +45,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
                 DisplayName = result.Value.DisplayName;
                 UserId = result.Value.UserId;
                 IsAdmin = result.Value.IsAdmin;
+                MediaToken = result.Value.MediaToken;
             }
             else if (result.Success && result.Value is not null)
             {
@@ -65,6 +68,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
         DisplayName = null;
         UserId = null;
         IsAdmin = false;
+        MediaToken = null;
         persistentClearPending = true;
         await ClearPersistentAsync();
     }
@@ -75,6 +79,7 @@ public class AuthTokenStore(ProtectedSessionStorage storage)
         DisplayName = null;
         UserId = null;
         IsAdmin = false;
+        MediaToken = null;
         persistentClearPending = true;
         IsReady = true;
     }

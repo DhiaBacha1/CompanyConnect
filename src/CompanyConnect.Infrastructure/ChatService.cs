@@ -1,5 +1,6 @@
 using CompanyConnect.Application.Chat;
 using CompanyConnect.Application.Engagement;
+using CompanyConnect.Application.Media;
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +14,8 @@ public sealed class ChatService(
     ICurrentUser currentUser,
     IChatPublisher publisher,
     IPresence presence,
-    TimeProvider clock) : IChatService
+    TimeProvider clock,
+    IPhotoStore photos) : IChatService
 {
     private const int MaxConversations = 100;
 
@@ -122,7 +124,13 @@ public sealed class ChatService(
         var message = new ChatMessage { ConversationId = conversationId, SenderId = me, Text = clean, SentAt = Now };
         db.ChatMessages.Add(message);
         if (image is not null)
-            db.ChatImages.Add(new ChatImage { MessageId = message.Id, ContentType = imageType!, Data = image.Data });
+        {
+            var stored = await photos.SaveAsync(image.Data, imageType!, ct);
+            db.ChatImages.Add(new ChatImage
+            {
+                MessageId = message.Id, ContentType = imageType!, Data = stored.Data, BlobName = stored.BlobName
+            });
+        }
         var conversation = await db.Conversations.FirstAsync(c => c.Id == conversationId, ct);
         conversation.LastMessageAt = message.SentAt;
         // Answering means having read what came before.
@@ -210,7 +218,8 @@ public sealed class ChatService(
         var (message, _) = await FindMessageAsync(messageId, ct);
         var image = await db.ChatImages.AsNoTracking().FirstOrDefaultAsync(i => i.MessageId == messageId, ct)
             ?? throw MessageNotFound();
-        return new PostImageFile(image.Data, image.ContentType, message.SentAt);
+        var data = await photos.LoadAsync(image.Data, image.BlobName, ct) ?? throw MessageNotFound();
+        return new PostImageFile(data, image.ContentType, message.SentAt);
     }
 
     // =====================================================================

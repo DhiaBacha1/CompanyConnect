@@ -1,3 +1,4 @@
+using CompanyConnect.Application.Media;
 using CompanyConnect.Application.Engagement;
 using CompanyConnect.Application.Notifications;
 using CompanyConnect.Application.Posts;
@@ -233,7 +234,7 @@ public sealed class CommunityFeaturesTests : IDisposable
     }
 
     private async Task<PollDto> PollOf(User user, Post post)
-        => (await new PostExtrasService(db, new CurrentUser(user), sent).GetExtrasAsync([post.Id])).Single().Poll!;
+        => (await new PostExtrasService(db, new CurrentUser(user), sent, new MemoryPhotoStore(), new MediaLinks("test", TimeProvider.System)).GetExtrasAsync([post.Id])).Single().Poll!;
 
     private Task<Application.Admin.AdminEngagementDto> Analytics() => new EngagementAnalyticsService(db, clock).GetAsync(7);
     private KudosService Kudos(User user) => new(db, new CurrentUser(user), sent, clock);

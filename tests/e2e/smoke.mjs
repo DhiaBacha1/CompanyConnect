@@ -43,6 +43,32 @@ try {
     await page.getByRole('button', { name: 'Publish' }).click();
     await page.locator('.post-card', { hasText: 'travel budget' }).waitFor();
 
+    // A photo opens with its signed address only.
+    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const dot = { name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') };
+    await page.locator('.composer textarea').fill('Look at this photo');
+    await page.locator('.composer input[type=file]').setInputFiles(dot);
+    await page.locator('.composer img').first().waitFor();
+    await page.getByRole('button', { name: 'Publish' }).click();
+    const photo = page.locator('.post-card', { hasText: 'Look at this photo' }).locator('.post-images img');
+    await photo.waitFor();
+    const photoUrl = new URL(await photo.getAttribute('src'));
+    assert.equal((await page.request.get(photoUrl.href)).status(), 200);
+    photoUrl.search = '';
+    assert.equal((await page.request.get(photoUrl.href)).status(), 404, 'a photo without its signature is refused');
+
+    // The same goes for profile pictures.
+    await page.goto(`${base}/profile`);
+    const picture = page.locator('.profile-avatar img');
+    await picture.waitFor({ state: 'attached' });
+    await page.locator('.app-main input[type=file]').first().setInputFiles(dot);
+    await page.waitForFunction(() => document.querySelector('.profile-avatar img')?.naturalWidth === 1);
+    const pictureUrl = new URL(await picture.getAttribute('src'));
+    assert.equal((await page.request.get(pictureUrl.href)).status(), 200);
+    pictureUrl.searchParams.delete('t');
+    assert.equal((await page.request.get(pictureUrl.href)).status(), 404, 'a profile picture without its token is refused');
+    await page.locator('.nav-link', { hasText: 'Feed' }).click();
+
     // Poll, bookmark and announcement.
     await page.locator('.composer textarea').fill('Where do we eat?');
     await page.getByRole('button', { name: 'Add a poll' }).click();
@@ -243,8 +269,7 @@ try {
     await mine.locator('.chat-row', { hasText: 'Yes' }).getByRole('button', { name: 'React or unsend' }).click();
     await mine.getByRole('button', { name: 'React with 🎉' }).click();
     await theirs.locator('.chat-reactions', { hasText: '🎉' }).waitFor();
-    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-    await mine.locator('input[type=file]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') });
+    await mine.locator('input[type=file]').setInputFiles(dot);
     await mine.locator('.chat-attachment').waitFor();
     await mine.getByRole('button', { name: 'Send', exact: true }).click();
     await theirs.locator('img.chat-photo:not(.is-loading)').waitFor();

@@ -9,6 +9,7 @@ Ce guide décrit une installation simple : deux App Service (API et interface) e
 | App Service « API » | `src/CompanyConnect.Api` | .NET 10, HTTPS uniquement, WebSockets activés, **Always On** (rappels d'événements) |
 | App Service « Web » | `src/CompanyConnect.Web` | .NET 10, HTTPS uniquement, WebSockets et **affinité de session** activés (Blazor Server) |
 | Azure SQL Database | Données | Accès réseau limité aux deux App Service |
+| Compte de stockage | Photos (Blob Storage) | Accès public aux blobs désactivé. Rôle « Contributeur aux données Blob du stockage » pour l'identité managée de l'API |
 | Key Vault | Secrets | Lecture par l'identité managée de l'API |
 
 ## Configuration
@@ -19,6 +20,7 @@ Ce guide décrit une installation simple : deux App Service (API et interface) e
 |---|---|
 | `ConnectionStrings__Default` | Chaîne Azure SQL, de préférence avec une identité managée plutôt qu'un mot de passe |
 | `Jwt__Key` | Clé aléatoire d'au moins 32 octets, stockée dans Key Vault. Ne jamais reprendre une clé de développement |
+| `Photos__ContainerUri` | `https://<compte>.blob.core.windows.net/photos`. L'API s'y connecte avec son identité managée et crée le conteneur, privé |
 | `Admin__Emails__0` | E-mail du premier administrateur |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` |
 
@@ -29,6 +31,15 @@ Ce guide décrit une installation simple : deux App Service (API et interface) e
 | `ApiBaseUrl` | Adresse HTTPS **publique** de l'API : le navigateur y charge aussi les photos |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true` |
 | `TZ` (Linux) ou `WEBSITE_TIME_ZONE` (Windows) | Fuseau affiché à tous les utilisateurs. Sans réglage, les heures sont en UTC |
+
+## Photos
+
+- **Sans réglage**, les photos restent dans la base : rien à installer pour développer.
+- **Avec `Photos__ContainerUri`**, les nouvelles photos (publications, profils, messages) vont dans Blob Storage. Celles déjà en base restent lisibles.
+- **Pour essayer en local**, lancer l'émulateur Azurite et régler `Photos__ConnectionString` sur `UseDevelopmentStorage=true`.
+- Le conteneur est privé : seule l'API le lit. Une fois des photos enregistrées, ne plus retirer ce réglage, sinon elles ne s'affichent plus.
+- **Un conteneur par environnement.** Chaque heure, l'API y efface les fichiers de plus d'une heure qu'aucune ligne de sa base n'utilise. Un conteneur partagé entre test et production perdrait des photos.
+- Après la restauration d'une ancienne sauvegarde de la base, les photos effacées entre-temps manquent. Activer la suppression réversible (soft delete) des blobs pour pouvoir les récupérer.
 
 ## Contrôles de santé
 
@@ -47,7 +58,7 @@ dotnet ef migrations bundle --project src/CompanyConnect.Infrastructure --startu
 ## Limites à traiter avant d'aller plus loin
 
 1. **Une seule instance de l'API.** Avec plusieurs instances, il faut Azure SignalR Service pour les notifications et la messagerie en temps réel, un état « en ligne » et un compteur d'échecs de connexion partagés (Redis) et un verrou pour les rappels d'événements.
-2. **Photos en base.** Elles sont stockées dans SQL. Les déplacer vers Azure Blob Storage quand le volume augmente.
-3. **Photos accessibles par lien.** Une photo s'ouvre sans connexion pour qui possède son adresse, impossible à deviner. À remplacer par des liens signés si les photos sont confidentielles.
+2. **Liens de photos temporaires.** Le lien d'une photo de publication est signé, réservé aux personnes qui voient la publication, et expire après 8 à 12 heures. D'ici là, une personne qui le reçoit peut ouvrir la photo, même sans compte. Les photos de profil s'ouvrent avec un jeton valable le temps de la session (8 heures), qui reste actif jusqu'à son terme même si le compte est désactivé.
+3. **Journaux.** Ces jetons figurent dans les adresses, donc dans les journaux HTTP : en limiter l'accès.
 4. **Confidentialité de la messagerie.** L'API réserve les conversations à leurs participants, administrateurs compris. Les messages ne sont pas chiffrés de bout en bout : une personne qui a accès à la base peut les lire. Limiter cet accès et fixer une durée de conservation avec 5CA.
 5. **Connexion d'entreprise.** Aujourd'hui, toute personne qui atteint le site peut créer un compte. Avant une vraie mise en ligne, passer à Microsoft Entra ID, ou au minimum limiter les adresses e-mail acceptées.

@@ -1,4 +1,5 @@
 ﻿using CompanyConnect.Application.Engagement;
+using CompanyConnect.Application.Media;
 using CompanyConnect.Application.Notifications;
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Domain.Entities;
@@ -9,7 +10,9 @@ namespace CompanyConnect.Infrastructure;
 public sealed class PostExtrasService(
     AppDbContext db,
     ICurrentUser currentUser,
-    INotificationService notifications) : IPostExtrasService
+    INotificationService notifications,
+    IPhotoStore photos,
+    MediaLinks links) : IPostExtrasService
 {
     public const int MaxImages = 4;
     public const int MaxImageBytes = 5 * 1024 * 1024;
@@ -74,7 +77,7 @@ public sealed class PostExtrasService(
             mine.Where(m => m.PostId == id)
                 .Select(m => ReactionTypes.Normalize(m.Type))
                 .FirstOrDefault(t => t is not null),
-            images.Where(i => i.PostId == id).Select(i => i.Id).ToList(),
+            images.Where(i => i.PostId == id).Select(i => new PostImageLink(i.Id, links.ForPostImage(i.Id))).ToList(),
             postMentions.Where(m => m.PostId == id)
                 .Select(m => new MentionDto(m.MentionedUserId, m.Label)).ToList(),
             commentMentions.Where(m => m.PostId == id)
@@ -153,12 +156,15 @@ public sealed class PostExtrasService(
         var order = 0;
         foreach (var image in images)
         {
+            // Never trust the client's Content-Type: use the real file signature.
+            var contentType = DetectImageType(image.Data)!;
+            var stored = await photos.SaveAsync(image.Data, contentType, ct);
             db.PostImages.Add(new PostImage
             {
                 PostId = postId,
-                // Never trust the client's Content-Type: use the real file signature.
-                ContentType = DetectImageType(image.Data)!,
-                Data = image.Data,
+                ContentType = contentType,
+                Data = stored.Data,
+                BlobName = stored.BlobName,
                 SortOrder = order++
             });
         }
@@ -172,7 +178,8 @@ public sealed class PostExtrasService(
             .Where(i => i.Id == imageId && !db.Posts.Any(p => p.Id == i.PostId && p.IsHidden))
             .FirstOrDefaultAsync(ct);
 
-        return image is null ? null : new PostImageFile(image.Data, image.ContentType, image.CreatedAt);
+        var data = image is null ? null : await photos.LoadAsync(image.Data, image.BlobName, ct);
+        return data is null ? null : new PostImageFile(data, image!.ContentType, image.CreatedAt);
     }
 
     // =====================================================================

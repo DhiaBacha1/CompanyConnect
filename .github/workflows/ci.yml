@@ -17,7 +17,11 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet restore CompanyConnect.slnx
       - run: dotnet build CompanyConnect.slnx --no-restore -c Release
+      - name: Start the Azure storage emulator
+        run: docker run -d -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
       - run: dotnet test CompanyConnect.slnx --no-build -c Release
+        env:
+          PHOTOS_TEST_STORAGE: UseDevelopmentStorage=true
 
   # Starts the real site on SQL Server and uses it in a browser.
   smoke:
@@ -25,6 +29,7 @@ jobs:
     # The SQL password below only protects a throwaway database, deleted with the job.
     env:
       ASPNETCORE_ENVIRONMENT: Development
+      Photos__ConnectionString: UseDevelopmentStorage=true
       Admin__Emails__0: smoke-admin@example.com
       ConnectionStrings__Default: Server=localhost,1433;Database=CompanyConnect;User Id=sa;Password=Ci-only-Passw0rd;TrustServerCertificate=True
     services:
@@ -51,6 +56,8 @@ jobs:
             sleep 5
           done
           exit 1
+      - name: Start the Azure storage emulator
+        run: docker run -d -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
       - name: Start the API and the site
         run: |
           nohup dotnet run --no-build --project src/CompanyConnect.Api --launch-profile http > api.log 2>&1 &

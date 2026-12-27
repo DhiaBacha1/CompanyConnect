@@ -1,19 +1,19 @@
 ﻿@inject PostsApiClient Api
 
-@if (ImageIds.Count > 0)
+@if (Images.Count > 0)
 {
     <div class="@GridClass">
-        @foreach (var id in ImageIds)
+        @foreach (var image in Images)
         {
-            <a href="@Api.ImageUrl(id)" target="_blank" rel="noopener" @key="id">
-                <img src="@Api.ImageUrl(id)" alt="Post photo" loading="lazy" />
+            <a href="@Api.ImageUrl(image)" target="_blank" rel="noopener" @key="image.Id">
+                <img src="@Api.ImageUrl(image)" alt="Post photo" loading="lazy" />
             </a>
         }
     </div>
 }
 
 @code {
-    [Parameter] public IReadOnlyList<Guid> ImageIds { get; set; } = [];
+    [Parameter] public IReadOnlyList<PostImageLink> Images { get; set; } = [];
 
-    private string GridClass => $"post-images post-images-{Math.Min(ImageIds.Count, 4)}";
+    private string GridClass => $"post-images post-images-{Math.Min(Images.Count, 4)}";
 }

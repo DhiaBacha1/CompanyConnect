@@ -1,4 +1,5 @@
 ﻿using CompanyConnect.Application.Engagement;
+using CompanyConnect.Application.Media;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
@@ -10,7 +11,7 @@ public record SetReactionRequest(string Type);
 
 [ApiController]
 [Authorize]
-public class PostExtrasController(IPostExtrasService extras) : ControllerBase
+public class PostExtrasController(IPostExtrasService extras, MediaLinks links) : ControllerBase
 {
     [HttpPost("api/posts/extras")]
     public async Task<ActionResult<IReadOnlyList<PostExtrasDto>>> Extras(
@@ -36,17 +37,20 @@ public class PostExtrasController(IPostExtrasService extras) : ControllerBase
     }
 
     // Anonymous on purpose: an <img src="..."> tag cannot send the Bearer header.
-    // The id is a random GUID, and photos of hidden posts are not served.
+    // The address is signed and temporary, and only given to people who can see the post.
     [AllowAnonymous]
     [HttpGet("api/post-images/{imageId:guid}")]
-    public async Task<IActionResult> Image(Guid imageId, CancellationToken ct)
+    public async Task<IActionResult> Image(Guid imageId, [FromQuery] string? t, CancellationToken ct)
     {
+        if (!links.IsValidForPostImage(imageId, t))
+            return NotFound();
+
         var image = await extras.GetImageAsync(imageId, ct);
         if (image is null)
             return NotFound();
 
         var createdAt = DateTime.SpecifyKind(image.CreatedAt, DateTimeKind.Utc);
-        Response.Headers.CacheControl = "public, max-age=86400";   // a photo never changes
+        Response.Headers.CacheControl = "private, max-age=43200";   // a photo never changes
         Response.Headers["X-Content-Type-Options"] = "nosniff";
         return File(
             image.Data,
