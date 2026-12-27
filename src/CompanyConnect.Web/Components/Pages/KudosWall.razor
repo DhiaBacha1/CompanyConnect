@@ -129,12 +129,13 @@ else
         loadingMore = true;
         await RunAsync(async () =>
         {
+            var shown = wall;
             var next = await Api.GetWallAsync(UserId, page + 1, PageSize);
-            if (next is null) return;
+            if (next is null || !ReferenceEquals(shown, wall)) return;   // the filter changed meanwhile
             page++;
             // Somebody may have posted meanwhile, which shifts the pages: skip what is already shown.
-            var known = wall.Items.Select(k => k.Id).ToHashSet();
-            wall = next with { Items = [.. wall.Items, .. next.Items.Where(k => !known.Contains(k.Id))] };
+            var known = shown.Items.Select(k => k.Id).ToHashSet();
+            wall = next with { Items = [.. shown.Items, .. next.Items.Where(k => !known.Contains(k.Id))] };
         });
         loadingMore = false;
     }

@@ -28,7 +28,7 @@
         <PostImages ImageIds="@(extras?.ImageIds ?? [])" />
 
         <ContentActions TargetType="Post" TargetId="@Post.Id" AuthorId="@Post.AuthorId" Content="@Post.Content" OnChanged="() => OnChanged.InvokeAsync(Post.Id)" />
-        @if (Auth.IsAdmin && Post.GroupId is null)
+        @if (CanPin && Auth.IsAdmin && Post.GroupId is null)
         {
             <div class="content-actions">
                 <button type="button" class="link-action" @onclick="TogglePinAsync">@(Pinned ? "Unpin announcement" : "Pin as announcement")</button>
@@ -56,8 +56,8 @@
             </div>
         }
 
-        <div class="input-group comment-input" @onkeydown="OnCommentKeyAsync">
-            <MentionInput @bind-Value="draft" Multiline="false" MaxLength="2000" Placeholder="Write a comment..." />
+        <div class="input-group comment-input">
+            <MentionInput @bind-Value="draft" Multiline="false" MaxLength="2000" Placeholder="Write a comment..." OnEnter="CommentAsync" />
             <button class="btn btn-outline-secondary" @onclick="CommentAsync"
                     disabled="@(commenting || string.IsNullOrWhiteSpace(draft))">
                 Comment
@@ -77,6 +77,7 @@
     [Parameter] public PostExtrasDto? Extras { get; set; }
     [Parameter] public IReadOnlyList<CommentDto> Comments { get; set; } = [];
     [Parameter] public bool Pinned { get; set; }
+    [Parameter] public bool CanPin { get; set; } = true;
     [Parameter] public bool ShowGroup { get; set; }
     [Parameter] public bool ShowAllComments { get; set; }
     [Parameter] public EventCallback<Guid> OnChanged { get; set; }        // the post was edited or deleted
@@ -117,11 +118,6 @@
 
     private async Task FocusCommentAsync()
         => await JS.InvokeVoidAsync("connectUi.focus", $"#post-{Post.Id} .comment-input input");
-
-    private async Task OnCommentKeyAsync(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter") await CommentAsync();
-    }
 
     private async Task CommentAsync()
     {

@@ -60,7 +60,11 @@ public sealed class KudosService(
         if (!await db.DomainUsers.AnyAsync(u => u.Id == recipientId, ct))
             throw new KeyNotFoundException("Choose a colleague.");
 
-        var now = clock.GetUtcNow().UtcDateTime;
+        var today = clock.GetUtcNow();
+        if (await db.Users.AnyAsync(u => u.Id == recipientId && u.LockoutEnabled && u.LockoutEnd > today, ct))
+            throw new ArgumentException("This colleague's account is no longer active.");
+
+        var now = today.UtcDateTime;
         var since = now.AddDays(-1);
         if (await db.Kudos.CountAsync(k => k.SenderId == senderId && k.CreatedAt > since, ct) >= KudosRules.MaxPerDay)
             throw new ArgumentException($"You can send {KudosRules.MaxPerDay} kudos per day. Come back tomorrow!");

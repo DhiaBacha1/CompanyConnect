@@ -4,13 +4,16 @@
 @foreach (var post in posts)
 {
     <PostCard @key="post.Id" Post="post" Extras="@extras.GetValueOrDefault(post.Id)" Pinned="Pinned" ShowGroup="ShowGroup"
+              CanPin="CanPin" ShowAllComments="ShowAllComments"
               Comments="@(comments.TryGetValue(post.Id, out var found) ? found : [])" OnChanged="RefreshAsync" OnPinChanged="OnPinChanged" />
 }
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<PostDto> Posts { get; set; } = [];
     [Parameter] public bool Pinned { get; set; }
+    [Parameter] public bool CanPin { get; set; } = true;   // false where the page does not know what is pinned
     [Parameter] public bool ShowGroup { get; set; }
+    [Parameter] public bool ShowAllComments { get; set; }
     [Parameter] public EventCallback<Guid> OnPinChanged { get; set; }
     [Parameter] public EventCallback<Guid> OnRemoved { get; set; }
 

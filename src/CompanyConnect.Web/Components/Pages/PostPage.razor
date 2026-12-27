@@ -28,7 +28,7 @@ else if (posts.Count == 0)
 }
 else
 {
-    <PostList Posts="posts" OnRemoved="_ => posts = []" OnPinChanged="_ => LoadAsync()" Pinned="pinned" />
+    <PostList Posts="posts" OnRemoved="_ => posts = []" OnPinChanged="_ => LoadAsync()" Pinned="pinned" ShowAllComments="true" />
 }
 
 @code {

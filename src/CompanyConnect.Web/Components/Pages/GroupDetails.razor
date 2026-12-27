@@ -176,7 +176,14 @@ else
 
     private string Active(string name) => section == name ? "is-active" : "";
 
-    private void Open(string name) => section = name;
+    private async Task Open(string name)
+    {
+        var reload = name == "posts" && section != "posts" && posts is not null;
+        section = name;
+        if (!reload) return;
+        posts = null;   // posts may have been edited or deleted since they were loaded
+        await LoadPostsAsync();
+    }
 
     // Keeps the open tab valid when the group changes or when our role changes
     // (joined, left, ownership transferred).

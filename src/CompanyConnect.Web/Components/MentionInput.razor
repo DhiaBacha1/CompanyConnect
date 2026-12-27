@@ -10,7 +10,7 @@
     else
     {
         <input class="@CssClass" maxlength="@MaxLength" placeholder="@Placeholder"
-               value="@Value" @oninput="OnInputAsync" />
+               value="@Value" @oninput="OnInputAsync" @onkeydown="OnKeyAsync" />
     }
 
     @if (suggestions.Count > 0)
@@ -42,6 +42,8 @@
     [Parameter] public int MaxLength { get; set; } = 2000;
     [Parameter] public string? Placeholder { get; set; }
     [Parameter] public string CssClass { get; set; } = "form-control";
+
+    [Parameter] public EventCallback OnEnter { get; set; }   // single-line only
 
     private List<PersonDto> suggestions = [];
     private CancellationTokenSource? debounce;
@@ -91,6 +93,16 @@
         {
             suggestions = [];
         }
+    }
+
+    // Enter picks the first suggestion while the list is open; otherwise it sends the text.
+    private async Task OnKeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key != "Enter") return;
+        if (suggestions.Count > 0)
+            await PickAsync(suggestions[0]);
+        else
+            await OnEnter.InvokeAsync();
     }
 
     // Replaces "@par" (at the end of the text) with "@Full Name ".

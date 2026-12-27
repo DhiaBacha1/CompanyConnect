@@ -23,8 +23,12 @@ public sealed class EngagementAnalyticsService(AppDbContext db, TimeProvider clo
         var loadFrom = new[] { from, monthFrom, firstWeek }.Min();
 
         var activity = await LoadActivityAsync(loadFrom, tomorrow, ct);
+        // People who left the company no longer count, neither as inactive nor in their department.
+        var now = clock.GetUtcNow();
+        var deactivated = db.Users.Where(u => u.LockoutEnabled && u.LockoutEnd > now).Select(u => u.Id);
         var people = await db.DomainUsers.AsNoTracking()
-            .Where(u => u.Id != DevCurrentUser.DevUserId)   // the technical account is not a colleague
+            .Where(u => u.Id != DevCurrentUser.DevUserId   // the technical account is not a colleague
+                && !deactivated.Contains(u.Id))
             .Select(u => new { u.Id, u.Department, u.CreatedAt })
             .ToListAsync(ct);
 

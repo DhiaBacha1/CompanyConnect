@@ -51,7 +51,7 @@
         else
         {
             <PostList Posts="pinned" Pinned="true" OnPinChanged="_ => ReloadAsync()" />
-            <PostList Posts="posts" OnPinChanged="_ => ReloadAsync()" />
+            <PostList Posts="posts" OnPinChanged="_ => ReloadAsync()" OnRemoved="_ => shifted = true" />
             @if (posts.Count + pinned.Count == 0 && error is null)
             {
                 <div class="social-card empty-state">No posts yet. Be the first to share something!</div>
@@ -74,6 +74,7 @@
     private List<TagCountDto> trending = [];
     private bool hasMore;
     private bool loadingMore;
+    private bool shifted;   // a post was deleted: the following ones moved up one place
     private int page = 1;
     private string? error;
 
@@ -106,6 +107,7 @@
             pinned = loadingPinned.Result;
             posts = loadingPosts.Result;
             page = 1;
+            shifted = false;
             hasMore = posts.Count == PageSize;
         }
         catch (HttpRequestException ex)
@@ -122,12 +124,15 @@
         error = null;
         try
         {
-            var next = await Api.GetFeedAsync(page + 1, PageSize);
+            var catchUp = shifted ? await Api.GetFeedAsync(page, PageSize) : [];
+            var following = await Api.GetFeedAsync(page + 1, PageSize);
+            List<PostDto> next = [.. catchUp, .. following];
             page++;
-            hasMore = next.Count == PageSize;
+            shifted = false;
+            hasMore = following.Count == PageSize;
             // New posts shift the pages: skip what is already on the screen.
             var known = posts.Select(p => p.Id).ToHashSet();
-            posts = [.. posts, .. next.Where(p => !known.Contains(p.Id))];
+            posts = [.. posts, .. next.Where(p => known.Add(p.Id))];
         }
         catch (HttpRequestException ex)
         {

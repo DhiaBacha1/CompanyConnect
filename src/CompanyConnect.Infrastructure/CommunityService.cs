@@ -233,6 +233,9 @@ public sealed class CommunityService(AppDbContext db, ICurrentUser currentUser) 
         // Notifications that pointed to the group (invitations...) would lead nowhere.
         var link = $"/groups/{groupId}";
         await db.Notifications.Where(n => n.Link == link).ExecuteDeleteAsync(ct);
+        var postLinks = postIds.Select(PostLinks.For).ToList();
+        if (postLinks.Count > 0)
+            await db.Notifications.Where(n => n.Link != null && postLinks.Contains(n.Link)).ExecuteDeleteAsync(ct);
 
         await db.Groups.Where(g => g.Id == groupId).ExecuteDeleteAsync(ct);
 

@@ -23,7 +23,7 @@ else if (saved.Items.Count == 0)
 }
 else
 {
-    <PostList Posts="saved.Items" ShowGroup="true" />
+    <PostList Posts="saved.Items" ShowGroup="true" CanPin="false" />
     @if (saved.Total > PageSize)
     {
         <div class="d-flex justify-content-between align-items-center mb-3">
@@ -51,7 +51,11 @@ else
         error = null;
         try
         {
-            saved = await Api.GetSavedAsync(page, PageSize);
+            var found = await Api.GetSavedAsync(page, PageSize);
+            // Bookmarks removed on the previous page can make this one disappear.
+            if (found is { Items.Count: 0, Total: > 0 } && page > 1)
+                found = await Api.GetSavedAsync((int)Math.Ceiling(found.Total / (double)PageSize), PageSize);
+            saved = found;
         }
         catch (HttpRequestException ex)
         {

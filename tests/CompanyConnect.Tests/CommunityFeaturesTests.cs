@@ -6,6 +6,7 @@ using CompanyConnect.Domain.Entities;
 using CompanyConnect.Infrastructure;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace CompanyConnect.Tests;
 
@@ -23,7 +24,7 @@ public sealed class CommunityFeaturesTests : IDisposable
     public CommunityFeaturesTests()
     {
         connection.Open();
-        db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        db = new SqliteAppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
         db.Database.EnsureCreated();
         ann.CreatedAt = bob.CreatedAt = clock.Now.UtcDateTime.AddDays(-60);
         var board = new Group { Name = "Board", OwnerId = ann.Id };
@@ -61,6 +62,34 @@ public sealed class CommunityFeaturesTests : IDisposable
 
         clock.Now = clock.Now.AddDays(1).AddMinutes(1);
         await Kudos(ann).SendAsync(bob.Id, KudosBadge.GoodVibes, "Thanks");
+    }
+
+    [Fact]
+    public async Task DeactivatedPeople_ReceiveNoKudos_AndLeaveTheFigures()
+    {
+        db.Users.Add(new ApplicationUser
+        {
+            Id = bob.Id, UserName = bob.Email, Email = bob.Email, DisplayName = "Bob",
+            LockoutEnabled = true, LockoutEnd = DateTimeOffset.MaxValue
+        });
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => Kudos(ann).SendAsync(bob.Id, KudosBadge.GoodVibes, "Thanks"));
+        var figures = await Analytics();
+        Assert.Equal((0, 1), (figures.InactiveUsers, figures.Departments.Single().Users));
+    }
+
+    [Fact]
+    public async Task DeletingAGroup_RemovesTheNotificationsAboutItsPosts()
+    {
+        db.Notifications.AddRange(
+            new Notification { UserId = ann.Id, Message = "Group post", Link = PostLinks.For(privatePost.Id) },
+            new Notification { UserId = ann.Id, Message = "Feed post", Link = PostLinks.For(feedPost.Id) });
+        await db.SaveChangesAsync();
+
+        await new CommunityService(db, new CurrentUser(ann)).DeleteGroupAsync(privatePost.GroupId!.Value);
+
+        Assert.Equal("Feed post", (await db.Notifications.SingleAsync()).Message);
     }
 
     // ---- Polls ----
@@ -228,6 +257,13 @@ public sealed class CommunityFeaturesTests : IDisposable
     {
         public Guid UserId => user.Id;
         public string DisplayName => user.DisplayName;
+    }
+
+    // SQLite cannot compare DateTimeOffset values, which the filter on deactivated accounts does.
+    private sealed class SqliteAppDbContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
+    {
+        protected override void ConfigureConventions(ModelConfigurationBuilder builder)
+            => builder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
     }
 
     private sealed class Recorder : INotificationService
