@@ -245,7 +245,7 @@ try {
     await page.screenshot({ path: 'chat-window.png' });
     await mine.locator('.chat-row.is-mine', { hasText: 'Lunch' }).hover();
     await mine.locator('.chat-row.is-mine', { hasText: 'Lunch' }).getByRole('button', { name: 'React or unsend' }).click();
-    await mine.getByRole('button', { name: 'Unsend' }).click();
+    await mine.getByRole('button', { name: 'Unsend', exact: true }).click();
     await theirs.getByText('Quiz Player unsent a message').waitFor();
 
     // The full page, in dark mode, then on a phone.
