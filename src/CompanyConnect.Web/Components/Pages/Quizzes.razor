@@ -1,0 +1,121 @@
+@page "/quizzes"
+@inject QuizzesApiClient Api
+@inject AuthTokenStore AuthTokenStore
+
+<PageTitle>Quizzes · 5CA Connect</PageTitle>
+
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-2">
+    <div>
+        <h1>Quizzes</h1>
+        <p>Challenge your colleagues and climb the leaderboard.</p>
+    </div>
+    <a class="btn btn-primary" href="/quizzes/new">New quiz</a>
+</div>
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+
+<div class="row g-4">
+    <div class="col-xl-5 order-xl-2">
+        <div class="social-card">
+            <div class="social-card-body">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <h2 class="h5 mb-0">Leaderboard</h2>
+                    <div class="d-flex gap-2" role="group" aria-label="Period">
+                        <button class="btn btn-sm @(allTime ? "btn-soft" : "btn-primary")" @onclick="() => ShowAsync(false)">This month</button>
+                        <button class="btn btn-sm @(allTime ? "btn-primary" : "btn-soft")" @onclick="() => ShowAsync(true)">All time</button>
+                    </div>
+                </div>
+                @if (leaderboard is null)
+                {
+                    <p class="text-muted mb-0">Loading...</p>
+                }
+                else
+                {
+                    <LeaderboardTable Data="leaderboard" ShowQuizzes="true" EmptyText="No points yet. Play a quiz to take the first place!" />
+                }
+                <p class="text-muted small mt-3 mb-0">10 points per right answer. With equal points, the fastest wins.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-7 order-xl-1">
+        @if (quizzes is null)
+        {
+            <div class="social-card empty-state">Loading quizzes...</div>
+        }
+        else if (quizzes.Count == 0)
+        {
+            <div class="social-card empty-state">No quiz yet. Write the first one!</div>
+        }
+        else
+        {
+            @foreach (var quiz in quizzes)
+            {
+                <a class="social-card search-hit event-row mb-3" href="/quizzes/@quiz.Id" @key="quiz.Id">
+                    <span class="search-hit-text">
+                        <strong>@quiz.Title</strong>
+                        <small>@quiz.Questions @(quiz.Questions == 1 ? "question" : "questions") · by @quiz.AuthorName · @quiz.Players @(quiz.Players == 1 ? "player" : "players")</small>
+                    </span>
+                    @if (quiz.MyPoints is not null)
+                    {
+                        <span class="badge badge-public">@quiz.MyPoints / @quiz.MaxPoints</span>
+                    }
+                    else if (quiz.AuthorId == AuthTokenStore.UserId)
+                    {
+                        <span class="badge badge-private">Yours</span>
+                    }
+                    else
+                    {
+                        <span class="btn btn-soft btn-sm">@(quiz.Started ? "Resume" : "Play")</span>
+                    }
+                </a>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private List<QuizSummaryDto>? quizzes;
+    private LeaderboardDto? leaderboard;
+    private bool allTime;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            quizzes = await Api.GetQuizzesAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            quizzes = [];
+            error = Describe(ex);
+        }
+        await ShowAsync(false);
+    }
+
+    private async Task ShowAsync(bool everything)
+    {
+        allTime = everything;
+        try
+        {
+            var found = await Api.GetLeaderboardAsync(everything);
+            if (allTime == everything) leaderboard = found;   // ignore an answer to a previous click
+        }
+        catch (HttpRequestException ex)
+        {
+            leaderboard ??= new LeaderboardDto([], null, 0);
+            error = Describe(ex);
+        }
+    }
+
+    private static string Describe(HttpRequestException ex) => ex.StatusCode switch
+    {
+        System.Net.HttpStatusCode.Unauthorized => "Your session has expired. Please sign in again.",
+        null => "Cannot reach the API. Is it running?",
+        _ => "The quizzes could not be loaded."
+    };
+}

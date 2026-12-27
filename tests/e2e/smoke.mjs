@@ -10,20 +10,13 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 page.setDefaultTimeout(15000);
 page.on('pageerror', e => problems.push(e.message));
 
-async function assertFits() {
-    const tooWide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] :
-        [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth)
-            .map(e => `${e.tagName}.${e.className}`));
-    assert.deepEqual(tooWide, [], `${page.url()} overflows on mobile`);
-}
-
-try {
+async function register(name) {
     await page.goto(`${base}/register`);
     const create = page.getByRole('button', { name: 'Create account' });
     // Until Blazor is connected, typing has no effect: retry until the button is enabled.
     for (let i = 0; i < 20 && !(await create.isEnabled()); i++) {
         await page.getByPlaceholder('Display name').fill('');
-        await page.getByPlaceholder('Display name').fill('Smoke Tester');
+        await page.getByPlaceholder('Display name').fill(name);
         await page.getByPlaceholder('Email').fill('');
         await page.getByPlaceholder('Email').fill(`smoke-${Date.now()}@example.com`);
         await page.getByPlaceholder('Password').fill('');
@@ -33,6 +26,17 @@ try {
     }
     await create.click();
     await page.waitForURL(url => !url.pathname.startsWith('/register'));
+}
+
+async function assertFits() {
+    const tooWide = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth ? [] :
+        [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > innerWidth)
+            .map(e => `${e.tagName}.${e.className}`));
+    assert.deepEqual(tooWide, [], `${page.url()} overflows on mobile`);
+}
+
+try {
+    await register('Smoke Tester');
 
     await page.getByRole('link', { name: 'Feed', exact: false }).first().click();
     await page.locator('.composer textarea').fill('Our travel budget is ready #budget2027');
@@ -96,6 +100,41 @@ try {
     await page.getByRole('button', { name: 'Cancel the event' }).click();
     await page.getByRole('button', { name: 'Yes' }).click();
     await page.waitForURL('**/events');
+
+
+    // Quiz: one person writes it, another plays and appears on the leaderboard.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('.nav-link', { hasText: 'Quizzes' }).click();
+    await page.getByRole('link', { name: 'New quiz' }).click();
+    await page.getByLabel('Title').fill('Office trivia');
+    await page.getByRole('textbox', { name: 'Question 1', exact: true }).fill('How many days in a week?');
+    for (const [i, text] of ['Five', 'Seven', 'Nine'].entries())
+        await page.getByLabel(`Question 1, option ${i + 1}`, { exact: true }).fill(text);
+    await page.getByRole('button', { name: 'Publish quiz' }).click();
+    await page.getByText('Question 1 needs exactly one right answer.').waitFor();
+    await page.getByLabel('Question 1, option 2 is right').check();
+    await page.getByRole('button', { name: 'Publish quiz' }).click();
+    await page.getByText('You wrote this quiz').waitFor();
+    const quizUrl = page.url();
+
+    await page.locator('.app-topbar').getByRole('button', { name: 'Log out' }).click();
+    await page.waitForURL('**/login');
+    await register('Quiz Player');
+    await page.locator('.nav-link', { hasText: 'Quizzes' }).click();
+    await page.locator('.event-row', { hasText: 'Office trivia' }).first().click();
+    await page.waitForURL(quizUrl);
+    await page.getByRole('button', { name: 'Start the quiz' }).click();
+    await page.getByLabel('Seven').check();
+    await page.getByRole('button', { name: 'Send my answers' }).click();
+    await page.getByText('Rank 1 of 1').waitFor();
+    await page.locator('.quiz-option.is-right', { hasText: 'Your answer' }).waitFor();
+    await page.screenshot({ path: 'quiz-result.png', fullPage: true });
+    await page.getByRole('link', { name: 'Back to the quizzes' }).click();
+    await page.locator('.leaderboard-row.is-me', { hasText: '10 pts' }).waitFor();
+    await page.screenshot({ path: 'quizzes-desktop.png', fullPage: true });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await assertFits();
+    await page.screenshot({ path: 'quizzes-mobile.png', fullPage: true });
 
     assert.deepEqual(problems, []);
     console.log('Smoke test passed');

@@ -1,0 +1,121 @@
+@page "/quizzes/new"
+@inject QuizzesApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>New quiz · 5CA Connect</PageTitle>
+
+<p><a class="text-muted" href="/quizzes">&larr; Back to the quizzes</a></p>
+<div class="page-heading">
+    <h1>New quiz</h1>
+    <p>A published quiz cannot be edited, so that every player gets the same questions.</p>
+</div>
+
+<div class="social-card mb-3">
+    <div class="social-card-body">
+        <label class="form-label" for="quiz-title">Title</label>
+        <input id="quiz-title" class="form-control mb-3" maxlength="150" @bind="title" />
+        <label class="form-label" for="quiz-description">Description (optional)</label>
+        <textarea id="quiz-description" class="form-control" rows="2" maxlength="500" @bind="description"></textarea>
+    </div>
+</div>
+
+@for (var i = 0; i < questions.Count; i++)
+{
+    var question = questions[i];
+    var number = i + 1;
+    <fieldset class="social-card mb-3" @key="question">
+        <div class="social-card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <legend class="h6 mb-0">Question @number</legend>
+                @if (questions.Count > 1)
+                {
+                    <button class="link-action link-danger" @onclick="() => questions.Remove(question)">Remove</button>
+                }
+            </div>
+            <input class="form-control mb-3" maxlength="300" placeholder="Your question" aria-label="@($"Question {number}")" @bind="question.Text" />
+            <p class="text-muted small mb-2">Select the right answer.</p>
+            @for (var j = 0; j < question.Options.Count; j++)
+            {
+                var option = question.Options[j];
+                var label = $"Question {number}, option {j + 1}";
+                <div class="d-flex align-items-center gap-2 mb-2" @key="option">
+                    <input class="form-check-input mt-0" type="radio" name="@question.Name" aria-label="@($"{label} is right")"
+                           checked="@(question.Right == option)" @onchange="() => question.Right = option" />
+                    <input class="form-control" maxlength="200" placeholder="@($"Option {j + 1}")" aria-label="@label" @bind="option.Text" />
+                    @if (question.Options.Count > 2)
+                    {
+                        <button class="link-action link-danger" aria-label="@($"Remove {label}")" @onclick="() => RemoveOption(question, option)">✕</button>
+                    }
+                </div>
+            }
+            @if (question.Options.Count < 6)
+            {
+                <button class="btn btn-soft btn-sm" @onclick="() => question.Options.Add(new Option())">Add an option</button>
+            }
+        </div>
+    </fieldset>
+}
+
+@if (error is not null)
+{
+    <p class="text-danger" role="alert">@error</p>
+}
+<div class="d-flex flex-wrap gap-2">
+    @if (questions.Count < 20)
+    {
+        <button class="btn btn-soft" @onclick="() => questions.Add(new Question())">Add a question</button>
+    }
+    <button class="btn btn-primary" disabled="@saving" @onclick="PublishAsync">@(saving ? "Publishing..." : "Publish quiz")</button>
+</div>
+
+@code {
+    private sealed class Option
+    {
+        public string Text { get; set; } = "";
+    }
+
+    private sealed class Question
+    {
+        public string Name { get; } = $"right-{Guid.NewGuid():N}";
+        public string Text { get; set; } = "";
+        public List<Option> Options { get; } = [new(), new(), new()];
+        public Option? Right { get; set; }
+    }
+
+    private readonly List<Question> questions = [new()];
+    private string title = "";
+    private string description = "";
+    private bool saving;
+    private string? error;
+
+    private static void RemoveOption(Question question, Option option)
+    {
+        question.Options.Remove(option);
+        if (question.Right == option) question.Right = null;
+    }
+
+    private async Task PublishAsync()
+    {
+        if (saving) return;
+        saving = true;
+        error = null;
+        try
+        {
+            // The API checks everything and explains what is missing.
+            var (id, message) = await Api.CreateAsync(new CreateQuizRequest(title, description, questions
+                .Select(q => new NewQuestionRequest(q.Text, q.Options
+                    .Select(o => new NewOptionRequest(o.Text, q.Right == o)).ToList()))
+                .ToList()));
+            error = message;
+            if (id is not null) Navigation.NavigateTo($"/quizzes/{id}");
+        }
+        catch (HttpRequestException)
+        {
+            error = "Cannot reach the API. Is it running?";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

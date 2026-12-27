@@ -13,6 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using CompanyConnect.Application.Insights;
 using CompanyConnect.Application.Search;
 using CompanyConnect.Application.Events;
+using CompanyConnect.Application.Quizzes;
 
 
 namespace CompanyConnect.Infrastructure;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IGroupInsightsService, GroupInsightsService>();
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<IEventService, EventService>();
+        services.AddScoped<IQuizService, QuizService>();
         return services;
     }
 }

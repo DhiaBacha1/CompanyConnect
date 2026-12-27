@@ -35,6 +35,9 @@ flowchart LR
 		ViewEvents((Consulter le calendrier))
 		CreateEvent((Organiser un événement))
 		RespondEvent((Répondre à un événement))
+		CreateQuiz((Créer un quiz))
+		PlayQuiz((Jouer à un quiz))
+		Leaderboard((Consulter le classement))
 		Comment((Commenter une publication))
 		React((Réagir à une publication))
 		ViewGroups((Consulter les groupes))
@@ -79,6 +82,9 @@ flowchart LR
 	User --> ViewEvents
 	User --> CreateEvent
 	User --> RespondEvent
+	User --> CreateQuiz
+	User --> PlayQuiz
+	User --> Leaderboard
 	User --> LeaveGroup
 	Owner -. est un .-> User
 	Owner --> Invite

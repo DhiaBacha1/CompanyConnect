@@ -134,7 +134,17 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | EVENT-04 | Modifier ou annuler son événement, avec notification des participants. | Moyenne | Implémenté |
 | EVENT-05 | Recevoir un rappel dans les 24 heures qui précèdent l’événement. | Moyenne | Implémenté |
 
-### 4.8 Administration et modération
+### 4.8 Quiz et classement
+
+| Référence | Exigence | Priorité | État |
+|---|---|---:|---|
+| QUIZ-01 | Créer un quiz de 1 à 20 questions à choix unique. | Moyenne | Implémenté |
+| QUIZ-02 | Jouer une seule fois à chaque quiz, sauf aux siens. | Moyenne | Implémenté |
+| QUIZ-03 | Voir son score, les bonnes réponses et le classement du quiz. | Moyenne | Implémenté |
+| QUIZ-04 | Consulter le classement général du mois et de tous les temps. | Moyenne | Implémenté |
+| QUIZ-05 | Ne jamais envoyer les bonnes réponses au navigateur avant la fin. | Haute | Implémenté |
+
+### 4.9 Administration et modération
 
 | Référence | Exigence | Priorité | État |
 |---|---|---:|---|
@@ -225,6 +235,7 @@ Les principales données fonctionnelles sont :
 - mention et hashtag ;
 - signalement ;
 - événement et réponse des participants ;
+- quiz, question, option, participation et réponse ;
 - événement d’activité ;
 - notification.
 
@@ -263,6 +274,11 @@ Les relations et suppressions en cascade doivent être configurées pour éviter
 | GET/POST | `/api/events` | Consulter le calendrier ou créer un événement |
 | GET/PUT/DELETE | `/api/events/{id}` | Consulter, modifier ou annuler un événement |
 | PUT | `/api/events/{id}/response` | Répondre à un événement |
+| GET/POST | `/api/quizzes` | Consulter les quiz ou en créer un |
+| GET/DELETE | `/api/quizzes/{id}` | Consulter ou supprimer un quiz |
+| POST | `/api/quizzes/{id}/start` | Commencer ou reprendre un quiz |
+| POST | `/api/quizzes/{id}/submit` | Envoyer ses réponses |
+| GET | `/api/quizzes/leaderboard` | Consulter le classement général |
 | GET | `/api/notifications` | Consulter les notifications |
 | POST | `/api/notifications/{id}/read` | Marquer une notification comme lue |
 | GET | `/hubs/notifications` | Connexion SignalR |

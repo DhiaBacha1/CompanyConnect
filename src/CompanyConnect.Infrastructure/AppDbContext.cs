@@ -24,6 +24,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
     public DbSet<PostTag> PostTags => Set<PostTag>();
 
+    public DbSet<Quiz> Quizzes => Set<Quiz>();
+    public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
+    public DbSet<QuizOption> QuizOptions => Set<QuizOption>();
+    public DbSet<QuizAttempt> QuizAttempts => Set<QuizAttempt>();
+    public DbSet<QuizAnswer> QuizAnswers => Set<QuizAnswer>();
     public DbSet<SocialEvent> SocialEvents => Set<SocialEvent>();
     public DbSet<EventAttendee> EventAttendees => Set<EventAttendee>();
 
@@ -156,6 +161,50 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(x => new { x.GroupId, x.LeftAt });
             // Deleting a group deletes its departure log too.
             e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Quiz>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(150).IsRequired();
+            e.Property(x => x.Description).HasMaxLength(500).IsRequired();
+            e.HasOne(x => x.Author).WithMany().HasForeignKey(x => x.AuthorId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.CreatedAt);
+        });
+
+        b.Entity<QuizQuestion>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(300).IsRequired();
+            e.HasOne(x => x.Quiz).WithMany().HasForeignKey(x => x.QuizId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<QuizOption>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(200).IsRequired();
+            e.HasOne(x => x.Question).WithMany().HasForeignKey(x => x.QuestionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<QuizAttempt>(e =>
+        {
+            e.HasOne(x => x.Quiz).WithMany().HasForeignKey(x => x.QuizId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.QuizId, x.UserId }).IsUnique();
+            e.HasIndex(x => x.FinishedAt);
+        });
+
+        b.Entity<QuizAnswer>(e =>
+        {
+            e.HasKey(x => new { x.AttemptId, x.QuestionId });
+            e.HasOne(x => x.Attempt).WithMany().HasForeignKey(x => x.AttemptId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Question).WithMany().HasForeignKey(x => x.QuestionId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Option).WithMany().HasForeignKey(x => x.OptionId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         b.Entity<SocialEvent>(e =>

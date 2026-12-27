@@ -1,0 +1,41 @@
+@if (Data.Top.Count == 0)
+{
+    <p class="text-muted mb-0">@EmptyText</p>
+}
+else
+{
+    <ol class="leaderboard">
+        @foreach (var row in Data.Top)
+        {
+            @Row(row)
+        }
+        @if (Data.Me is not null && Data.Top.All(r => r.UserId != Data.Me.UserId))
+        {
+            <li class="leaderboard-gap" aria-hidden="true">···</li>
+            @Row(Data.Me)
+        }
+    </ol>
+}
+
+@code {
+    [Parameter, EditorRequired] public LeaderboardDto Data { get; set; } = null!;
+    [Parameter] public bool ShowQuizzes { get; set; }
+    [Parameter] public string EmptyText { get; set; } = "Nobody has played yet.";
+
+    private RenderFragment Row(LeaderboardRowDto row) => @<li class="leaderboard-row @(row.UserId == Data.Me?.UserId ? "is-me" : "")">
+        <span class="leaderboard-rank rank-@row.Rank" aria-label="@($"Rank {row.Rank}")">@row.Rank</span>
+        <Avatar UserId="@row.UserId" Name="@row.DisplayName" Class="avatar-sm" />
+        <span class="leaderboard-name">
+            <a class="author-link" href="/profile/@row.UserId">@row.DisplayName</a>
+            <small>@(ShowQuizzes ? $"{row.Quizzes} {(row.Quizzes == 1 ? "quiz" : "quizzes")} · " : "")@Time(row.DurationSeconds)</small>
+        </span>
+        <strong class="leaderboard-points">@row.Points <small>pts</small></strong>
+    </li>;
+
+    private static string Time(int seconds) => seconds switch
+    {
+        < 60 => $"{seconds} s",
+        < 3600 => $"{seconds / 60} min {seconds % 60:00} s",
+        _ => $"{seconds / 3600} h {seconds / 60 % 60:00} min"
+    };
+}
