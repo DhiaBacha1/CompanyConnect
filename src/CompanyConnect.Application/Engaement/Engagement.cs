@@ -29,7 +29,9 @@ public record PostExtrasDto(
     string? MyReaction,
     IReadOnlyList<Guid> ImageIds,
     IReadOnlyList<MentionDto>? Mentions = null,
-    IReadOnlyList<CommentMentionDto>? CommentMentions = null);
+    IReadOnlyList<CommentMentionDto>? CommentMentions = null,
+    PollDto? Poll = null,
+    bool Saved = false);
 
 public record UploadedImage(byte[] Data, string FileName);
 

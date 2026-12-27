@@ -74,9 +74,6 @@ public class CommentsAndReactionsTests
         public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
             => Task.FromResult<Guid?>(null);
 
-        public Task<Guid?> GetPostGroupIdAsync(Guid postId, CancellationToken ct = default)
-            => Task.FromResult<Guid?>(null);
-
         public Task AddAsync(Comment comment, CancellationToken ct = default)
         {
             Comments.Add(comment);
@@ -92,9 +89,6 @@ public class CommentsAndReactionsTests
         private readonly HashSet<(Guid PostId, Guid UserId, string Type)> reactions = [];
 
         public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
-            => Task.FromResult<Guid?>(null);
-
-        public Task<Guid?> GetPostGroupIdAsync(Guid postId, CancellationToken ct = default)
             => Task.FromResult<Guid?>(null);
 
         public Task<ReactionSummaryDto> ToggleAsync(

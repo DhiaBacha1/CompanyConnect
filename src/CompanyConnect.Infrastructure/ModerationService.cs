@@ -27,6 +27,9 @@ public sealed class ModerationService(
             ?? throw new KeyNotFoundException("Post not found.");
         if (post.AuthorId != currentUser.UserId)
             throw new UnauthorizedAccessException("You can only edit your own posts.");
+        // Changing the question would change the meaning of the votes.
+        if (post.Content != text && await db.PollVotes.AnyAsync(v => v.PostId == postId, ct))
+            throw new ArgumentException("People have already voted, so this poll can no longer be edited.");
 
         post.Content = text;
         post.EditedAt = DateTime.UtcNow;

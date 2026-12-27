@@ -14,6 +14,8 @@ using CompanyConnect.Application.Insights;
 using CompanyConnect.Application.Search;
 using CompanyConnect.Application.Events;
 using CompanyConnect.Application.Quizzes;
+using CompanyConnect.Application.Home;
+using CompanyConnect.Application.Recognition;
 
 
 namespace CompanyConnect.Infrastructure;
@@ -50,6 +52,10 @@ public static class DependencyInjection
         services.AddScoped<ISearchService, SearchService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IQuizService, QuizService>();
+        services.AddScoped<IKudosService, KudosService>();
+        services.AddScoped<IPostToolsService, PostToolsService>();
+        services.AddScoped<IHomeService, HomeService>();
+        services.AddScoped<IEngagementAnalyticsService, EngagementAnalyticsService>();
         return services;
     }
 }

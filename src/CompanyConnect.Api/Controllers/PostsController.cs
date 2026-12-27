@@ -20,6 +20,7 @@ public class PostsController(
     IModerationService moderation,
     IPostExtrasService extras,
     IMentionService mentions,
+    IPostToolsService tools,
     ILogger<PostsController> logger) : ControllerBase
 {
     [HttpPost]
@@ -123,6 +124,8 @@ public class PostsController(
         [FromForm] string? content,
         [FromForm] Guid? groupId,
         [FromForm(Name = "files")] List<IFormFile>? files,
+        [FromForm] List<string>? pollOptions,
+        [FromForm] int? pollDays,
         CancellationToken ct)
     {
         try
@@ -135,14 +138,17 @@ public class PostsController(
                 uploads.Add(new UploadedImage(buffer.ToArray(), file.FileName));
             }
 
-            // Check the photos BEFORE creating the post.
+            // Check the photos and the poll BEFORE creating the post.
             extras.ValidateImages(uploads);
+            var poll = PollRules.Parse(pollOptions, pollDays);
 
             var dto = groupId is null
                 ? await create.HandleAsync(new CreatePostCommand(content ?? ""), ct)
                 : await createGroupPost.HandleAsync(new CreateGroupPostCommand(groupId.Value, content ?? ""), ct);
 
             await extras.AddImagesAsync(dto.Id, uploads, ct);
+            if (poll is not null)
+                await tools.AddPollAsync(dto.Id, poll, ct);
             try
             {
                 await mentions.SyncPostAsync(dto.Id, ct);

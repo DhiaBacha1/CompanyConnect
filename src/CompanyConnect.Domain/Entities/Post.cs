@@ -10,5 +10,6 @@ public class Post
     public string Content { get; set; } = "";
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? EditedAt { get; set; }
+    public DateTime? PinnedAt { get; set; }   // announcement at the top of the feed (administrators)
     public bool IsHidden { get; set; }   // hidden by a moderator (reversible)
 }

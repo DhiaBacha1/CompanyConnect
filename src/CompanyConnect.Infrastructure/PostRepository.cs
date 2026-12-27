@@ -15,7 +15,7 @@ public class PostRepository(AppDbContext db) : IPostRepository
 
     public async Task<IReadOnlyList<PostDto>> GetFeedAsync(int page, int pageSize, CancellationToken ct = default)
         => await db.Posts.AsNoTracking()
-            .Where(p => p.GroupId == null && !p.IsHidden)
+            .Where(p => p.GroupId == null && !p.IsHidden && p.PinnedAt == null)   // announcements are shown apart
             .OrderByDescending(p => p.CreatedAt)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(p => new PostDto(p.Id, p.AuthorId, p.Author!.DisplayName, p.Content, p.CreatedAt, p.GroupId, p.EditedAt))
@@ -44,9 +44,6 @@ public class CommentRepository(AppDbContext db, ICurrentUser currentUser) : ICom
     public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
         => db.Posts.Where(p => p.Id == postId).Select(p => (Guid?)p.AuthorId).FirstOrDefaultAsync(ct);
 
-    public Task<Guid?> GetPostGroupIdAsync(Guid postId, CancellationToken ct = default)
-        => db.Posts.Where(p => p.Id == postId).Select(p => p.GroupId).FirstOrDefaultAsync(ct);
-
     public async Task AddAsync(Comment comment, CancellationToken ct = default)
     {
         db.Comments.Add(comment);
@@ -70,9 +67,6 @@ public class ReactionRepository(AppDbContext db) : IReactionRepository
 {
     public Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default)
         => db.Posts.Where(p => p.Id == postId).Select(p => (Guid?)p.AuthorId).FirstOrDefaultAsync(ct);
-
-    public Task<Guid?> GetPostGroupIdAsync(Guid postId, CancellationToken ct = default)
-        => db.Posts.Where(p => p.Id == postId).Select(p => p.GroupId).FirstOrDefaultAsync(ct);
 
     public async Task<ReactionSummaryDto> ToggleAsync(Guid postId, Guid userId, string type, CancellationToken ct = default)
     {

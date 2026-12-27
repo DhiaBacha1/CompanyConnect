@@ -104,7 +104,7 @@ public sealed class PrivateGroupAccessTests : IDisposable
     }
 
     [Fact]
-    public async Task GroupPostNotifications_LinkToTheGroup()
+    public async Task Notifications_LinkToThePost()
     {
         var sent = new RecordingNotifications();
         var user = new CurrentUser(outsider);
@@ -114,7 +114,7 @@ public sealed class PrivateGroupAccessTests : IDisposable
         await new PostExtrasService(db, user, sent).SetReactionAsync(feedPost.Id, "Love");
 
         Assert.Equal(
-            [$"/groups/{publicPost.GroupId}", $"/groups/{publicPost.GroupId}", $"/feed#post-{feedPost.Id}"],
+            [$"/posts/{publicPost.Id}", $"/posts/{publicPost.Id}", $"/posts/{feedPost.Id}"],
             sent.Links);
     }
 

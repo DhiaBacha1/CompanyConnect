@@ -24,6 +24,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
     public DbSet<PostTag> PostTags => Set<PostTag>();
 
+    public DbSet<Kudos> Kudos => Set<Kudos>();
+    public DbSet<PostPoll> PostPolls => Set<PostPoll>();
+    public DbSet<PollOption> PollOptions => Set<PollOption>();
+    public DbSet<PollVote> PollVotes => Set<PollVote>();
+    public DbSet<SavedPost> SavedPosts => Set<SavedPost>();
     public DbSet<Quiz> Quizzes => Set<Quiz>();
     public DbSet<QuizQuestion> QuizQuestions => Set<QuizQuestion>();
     public DbSet<QuizOption> QuizOptions => Set<QuizOption>();
@@ -71,6 +76,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .OnDelete(DeleteBehavior.NoAction);
             e.HasIndex(x => x.CreatedAt);
             e.HasIndex(x => new { x.GroupId, x.CreatedAt });
+            e.HasIndex(x => x.PinnedAt);
         });
 
         b.Entity<Comment>(e =>
@@ -161,6 +167,52 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(x => new { x.GroupId, x.LeftAt });
             // Deleting a group deletes its departure log too.
             e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Kudos>(e =>
+        {
+            e.Property(x => x.Badge).HasConversion<string>().HasMaxLength(30);
+            e.Property(x => x.Message).HasMaxLength(280).IsRequired();
+            e.HasOne(x => x.Sender).WithMany().HasForeignKey(x => x.SenderId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Recipient).WithMany().HasForeignKey(x => x.RecipientId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => new { x.RecipientId, x.CreatedAt });
+            e.HasIndex(x => new { x.SenderId, x.CreatedAt });
+        });
+
+        b.Entity<PostPoll>(e =>
+        {
+            e.HasKey(x => x.PostId);   // one poll per post
+            e.Property(x => x.PostId).ValueGeneratedNever();
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PollOption>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(100).IsRequired();
+            e.HasOne(x => x.Poll).WithMany().HasForeignKey(x => x.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<PollVote>(e =>
+        {
+            e.HasKey(x => new { x.PostId, x.UserId });   // one vote per person
+            e.HasOne(x => x.Poll).WithMany().HasForeignKey(x => x.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<SavedPost>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.PostId });
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<Quiz>(e =>

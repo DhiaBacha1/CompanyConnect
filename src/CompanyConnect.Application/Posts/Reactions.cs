@@ -10,7 +10,6 @@ public interface IReactionRepository
 {
     Task<ReactionSummaryDto> ToggleAsync(Guid postId, Guid userId, string type, CancellationToken ct = default);
     Task<Guid?> GetPostAuthorIdAsync(Guid postId, CancellationToken ct = default);
-    Task<Guid?> GetPostGroupIdAsync(Guid postId, CancellationToken ct = default);
 }
 
 public class ToggleReactionHandler(
@@ -36,7 +35,7 @@ public class ToggleReactionHandler(
                 postAuthorId.Value,
                 NotificationType.Reaction,
                 $"{currentUser.DisplayName} liked your post.",
-                PostLinks.For(cmd.PostId, await reactions.GetPostGroupIdAsync(cmd.PostId, ct)),
+                PostLinks.For(cmd.PostId),
                 ct);
         }
 

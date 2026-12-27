@@ -61,6 +61,13 @@ public sealed class PostExtrasService(
                 select new { c.PostId, m.CommentId, m.MentionedUserId, m.Label })
             .ToListAsync(ct);
 
+        var polls = await db.LoadPollsAsync(ids, userId, DateTime.UtcNow, ct);
+        var saved = (await db.SavedPosts
+                .Where(s => s.UserId == userId && ids.Contains(s.PostId))
+                .Select(s => s.PostId)
+                .ToListAsync(ct))
+            .ToHashSet();
+
         return requested.Select(id => new PostExtrasDto(
             id,
             BuildCounts(counts.Where(c => c.PostId == id).Select(c => (c.Type, c.Count))),
@@ -71,7 +78,9 @@ public sealed class PostExtrasService(
             postMentions.Where(m => m.PostId == id)
                 .Select(m => new MentionDto(m.MentionedUserId, m.Label)).ToList(),
             commentMentions.Where(m => m.PostId == id)
-                .Select(m => new CommentMentionDto(m.CommentId, m.MentionedUserId, m.Label)).ToList())).ToList();
+                .Select(m => new CommentMentionDto(m.CommentId, m.MentionedUserId, m.Label)).ToList(),
+            polls.GetValueOrDefault(id),
+            saved.Contains(id))).ToList();
     }
 
     // =====================================================================
@@ -86,7 +95,7 @@ public sealed class PostExtrasService(
 
         var post = await db.VisiblePosts(userId).AsNoTracking()
             .Where(p => p.Id == postId)
-            .Select(p => new { p.AuthorId, p.GroupId })
+            .Select(p => new { p.AuthorId })
             .FirstOrDefaultAsync(ct)
             ?? throw new KeyNotFoundException("Post not found.");
 
@@ -107,7 +116,7 @@ public sealed class PostExtrasService(
                 post.AuthorId,
                 NotificationType.Reaction,
                 $"{currentUser.DisplayName} reacted {ReactionTypes.Emoji(normalized)} to your post.",
-                PostLinks.For(postId, post.GroupId),
+                PostLinks.For(postId),
                 ct);
 
         var extras = (await GetExtrasAsync([postId], ct)).First();

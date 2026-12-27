@@ -16,12 +16,18 @@ public record ResolveReportRequest(string Action);
 public class AdminController(
     IAdminService admin,
     IModerationService moderation,
+    IEngagementAnalyticsService analytics,
     ICurrentUser currentUser) : ControllerBase
 {
     [HttpGet("overview")]
     public async Task<ActionResult<AdminOverviewDto>> Overview(
         [FromQuery] int days = 30, CancellationToken ct = default)
         => Ok(await admin.GetOverviewAsync(days, ct));
+
+    [HttpGet("engagement")]
+    public async Task<ActionResult<AdminEngagementDto>> Engagement(
+        [FromQuery] int days = 30, CancellationToken ct = default)
+        => Ok(await analytics.GetAsync(days, ct));
 
     [HttpGet("users")]
     public async Task<ActionResult<PagedResult<AdminUserDto>>> Users(

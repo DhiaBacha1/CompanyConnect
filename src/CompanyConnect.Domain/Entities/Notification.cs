@@ -10,7 +10,8 @@ public enum NotificationType
     Reaction,
     Moderation,
     Mention,
-    Event
+    Event,
+    Kudos
 }
 
 public class Notification
