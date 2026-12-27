@@ -12,7 +12,7 @@
     <div class="messenger-list">
         <h1 class="h4 messenger-title">Messages</h1>
         <div class="messenger-search">
-            <PersonPicker InputId="new-message" Placeholder="Search a colleague..." Value="null" ValueChanged="StartAsync" Exclude="AuthTokenStore.UserId" />
+            <PersonPicker InputId="new-message" Placeholder="Search a colleague..." Label="Search a colleague" Value="null" ValueChanged="StartAsync" Exclude="AuthTokenStore.UserId" />
         </div>
         @if (startError is not null)
         {
