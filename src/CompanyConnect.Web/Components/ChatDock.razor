@@ -1,0 +1,115 @@
+@implements IDisposable
+@inject LiveConnection Live
+@inject ChatWindows Windows
+@inject ChatApiClient Api
+@inject AuthTokenStore Auth
+@inject NavigationManager Navigation
+
+@* The chat windows at the bottom right, and the alert when a message arrives elsewhere. *@
+<div class="chat-dock">
+    @if (alert is not null)
+    {
+        <button type="button" class="chat-alert" @key="alert.Id" role="status" @onclick="OpenAlertAsync">
+            <Avatar UserId="@alert.SenderId" Name="@alert.SenderName" Class="avatar-sm" />
+            <span class="search-hit-text">
+                <strong>@alert.SenderName</strong>
+                <small>@(alert.Text.Length > 0 ? alert.Text : "📷 Photo")</small>
+            </span>
+        </button>
+    }
+    @if (!Windows.IsMessagesPage)
+    {
+        @foreach (var window in Windows.Open)
+        {
+            <div class="chat-window @(window.Minimized ? "is-minimized" : "")" @key="window.Conversation.Id">
+                @if (window.Minimized)
+                {
+                    <button type="button" class="chat-minimized" @onclick="() => RestoreAsync(window)">
+                        <Avatar UserId="@window.Conversation.OtherId" Name="@window.Conversation.OtherName" Class="avatar-sm" />
+                        <strong class="text-truncate">@window.Conversation.OtherName</strong>
+                    </button>
+                }
+                else
+                {
+                    <ChatThread Conversation="window.Conversation" Compact="true">
+                        <HeaderEnd>
+                            <button type="button" class="chat-tool" aria-label="Minimize" @onclick="() => Windows.Toggle(window)">–</button>
+                            <button type="button" class="chat-tool" aria-label="Close" @onclick="() => Windows.Close(window)">✕</button>
+                        </HeaderEnd>
+                    </ChatThread>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private ChatMessageDto? alert;
+
+    protected override void OnInitialized()
+    {
+        Live.MessageChanged += OnMessageChanged;
+        Windows.Changed += Refresh;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await Live.StartAsync();
+    }
+
+    private void OnMessageChanged(ChatMessageDto message, bool isNew)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            if (!isNew)
+            {
+                if (alert?.Id != message.Id || !message.IsDeleted) return;
+                alert = null;   // unsent: do not keep showing it
+                StateHasChanged();
+                return;
+            }
+            if (message.SenderId == Auth.UserId || Windows.IsVisible(message.ConversationId)) return;
+            alert = message;
+            StateHasChanged();
+            await Task.Delay(TimeSpan.FromSeconds(7));
+            if (alert?.Id != message.Id) return;
+            alert = null;
+            StateHasChanged();
+        });
+    }
+
+    private async Task OpenAlertAsync()
+    {
+        if (alert is null) return;
+        var conversationId = alert.ConversationId;
+        alert = null;
+        await ShowAsync(conversationId);
+    }
+
+    // Read again, because the read receipts have moved since the window was opened.
+    private Task RestoreAsync(ChatWindows.Window window) => ShowAsync(window.Conversation.Id);
+
+    private async Task ShowAsync(Guid conversationId)
+    {
+        try
+        {
+            if (await Api.GetConversationAsync(conversationId) is { } conversation)
+                await Windows.ShowAsync(conversation);
+        }
+        catch (HttpRequestException)
+        {
+            Navigation.NavigateTo($"/messages/{conversationId}");   // that page explains the problem
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => Refresh();
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Live.MessageChanged -= OnMessageChanged;
+        Windows.Changed -= Refresh;
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

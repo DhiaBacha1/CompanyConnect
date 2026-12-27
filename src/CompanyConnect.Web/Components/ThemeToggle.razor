@@ -1,0 +1,19 @@
+@* Entirely in the browser: the choice is applied at once and remembered on this device. *@
+<button type="button" class="@Class" aria-label="Switch between light and dark mode" title="Light or dark mode" onclick="connectUi.toggleTheme()">
+    @if (ShowText)
+    {
+        <span class="nav-icon">◐</span>
+        <span class="only-light">Dark mode</span>
+        <span class="only-dark">Light mode</span>
+    }
+    else
+    {
+        <svg class="only-light" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" /></svg>
+        <svg class="only-dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg>
+    }
+</button>
+
+@code {
+    [Parameter] public string Class { get; set; } = "icon-button";
+    [Parameter] public bool ShowText { get; set; }
+}

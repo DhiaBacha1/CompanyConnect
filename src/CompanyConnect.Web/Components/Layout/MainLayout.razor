@@ -1,7 +1,7 @@
 ﻿@inherits LayoutComponentBase
-@implements IAsyncDisposable
+@implements IDisposable
 @inject AuthTokenStore AuthTokenStore
-@inject NotificationsApiClient NotificationsApi
+@inject UnreadCounters Counters
 @inject NavigationManager Navigation
 @inject AuthApiClient AuthApi
 
@@ -18,8 +18,12 @@
                 Navigation.NavigateTo("/login");
                 return;
             }
-            NotificationsApi.UnreadCountChanged += OnUnreadCountChanged;
-            await RefreshUnreadCountAsync();
+            Counters.Changed += OnCountersChanged;
+        }
+        if (!countersLoaded && AuthTokenStore.IsAuthenticated)
+        {
+            countersLoaded = true;   // after signing in, or when the page opens with a session
+            await Counters.RefreshAsync();
         }
     }
 
@@ -37,28 +41,11 @@
             || path.Equals("/register", StringComparison.OrdinalIgnoreCase);
     }
 
-    private int unreadCount;
+    private bool countersLoaded;
 
-    private async void OnUnreadCountChanged()
-    {
-        await RefreshUnreadCountAsync();
-        await InvokeAsync(StateHasChanged);
-    }
+    private void OnCountersChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private async Task RefreshUnreadCountAsync()
-    {
-        if (AuthTokenStore.IsAuthenticated)
-        {
-            try { unreadCount = await NotificationsApi.GetUnreadCountAsync(); }
-            catch (HttpRequestException) { unreadCount = 0; }
-        }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        NotificationsApi.UnreadCountChanged -= OnUnreadCountChanged;
-        await NotificationsApi.DisposeAsync();
-    }
+    public void Dispose() => Counters.Changed -= OnCountersChanged;
 }
 
 <div class="app-shell">
@@ -80,7 +67,11 @@
                         <span class="small topbar-extra">@(AuthTokenStore.DisplayName ?? "there")</span>
                     </a>
                 }
-                <a class="btn btn-soft btn-sm topbar-extra" href="/notifications">Notifications</a>
+                @if (AuthTokenStore.IsAuthenticated)
+                {
+                    <TopbarIcons />
+                }
+                <ThemeToggle Class="icon-button topbar-extra" />
                 <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
                 @if (AuthTokenStore.IsAuthenticated)
                 {
@@ -92,7 +83,7 @@
 
     <div class="app-body">
         <aside class="app-sidebar">
-            <NavMenu UnreadNotifications="@unreadCount" IsAdmin="@AuthTokenStore.IsAdmin"
+            <NavMenu UnreadNotifications="@Counters.Notifications" UnreadConversations="@Counters.Conversations" IsAdmin="@AuthTokenStore.IsAdmin"
                      IsAuthenticated="@AuthTokenStore.IsAuthenticated" OnLogout="LogoutAsync" />
         </aside>
 
@@ -114,6 +105,11 @@
         </main>
     </div>
 </div>
+
+@if (AuthTokenStore.IsReady && AuthTokenStore.IsAuthenticated)
+{
+    <ChatDock />
+}
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

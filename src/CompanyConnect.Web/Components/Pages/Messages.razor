@@ -1,0 +1,87 @@
+@page "/messages"
+@page "/messages/{ConversationId:guid}"
+@implements IDisposable
+@inject ChatApiClient Api
+@inject ChatWindows Windows
+@inject AuthTokenStore AuthTokenStore
+@inject NavigationManager Navigation
+
+<PageTitle>@(conversation is null ? "Messages" : $"{conversation.OtherName} · Messages") · 5CA Connect</PageTitle>
+
+<div class="messenger social-card @(ConversationId is null ? "" : "has-thread")">
+    <div class="messenger-list">
+        <h1 class="h4 messenger-title">Messages</h1>
+        <div class="messenger-search">
+            <PersonPicker InputId="new-message" Placeholder="Search a colleague..." Value="null" ValueChanged="StartAsync" Exclude="AuthTokenStore.UserId" />
+        </div>
+        @if (startError is not null)
+        {
+            <p class="text-danger small px-3" role="alert">@startError</p>
+        }
+        <div class="messenger-conversations">
+            <ConversationList SelectedId="ConversationId" OnSelect="@(c => Navigation.NavigateTo($"/messages/{c.Id}"))" />
+        </div>
+    </div>
+    <div class="messenger-thread">
+        @if (conversation is not null)
+        {
+            <ChatThread @key="conversation.Id" Conversation="conversation">
+                <HeaderStart>
+                    <a class="chat-tool messenger-back" href="/messages" aria-label="Back to the conversations">&larr;</a>
+                </HeaderStart>
+            </ChatThread>
+        }
+        else if (error is not null)
+        {
+            <p class="chat-hint">@error</p>
+        }
+        else if (ConversationId is null)
+        {
+            <p class="chat-hint messenger-empty">Choose a conversation, or search for a colleague.</p>
+        }
+        else
+        {
+            <p class="chat-hint">Loading...</p>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid? ConversationId { get; set; }
+
+    private ConversationDto? conversation;
+    private Guid? loadedFor;
+    private string? error;
+    private string? startError;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ConversationId == loadedFor) return;
+        var wanted = loadedFor = ConversationId;
+        Windows.OnPage = wanted;
+        conversation = null;
+        error = startError = null;
+        if (wanted is null) return;
+        try
+        {
+            var found = await Api.GetConversationAsync(wanted.Value);
+            if (wanted != loadedFor) return;   // another conversation was chosen meanwhile
+            conversation = found;
+            if (found is null) error = "This conversation was not found.";
+        }
+        catch (HttpRequestException ex)
+        {
+            if (wanted != loadedFor) return;
+            error = ex.StatusCode is System.Net.HttpStatusCode.Unauthorized
+                ? "Your session has expired. Please sign in again."
+                : "The conversation could not be loaded.";
+        }
+    }
+
+    private async Task StartAsync(PersonDto? person)
+    {
+        if (person is not null) startError = await Windows.OpenWithAsync(person.Id);
+    }
+
+    public void Dispose() => Windows.OnPage = null;
+}

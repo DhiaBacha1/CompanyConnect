@@ -154,7 +154,18 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | COMM-04 | Épingler jusqu’à 3 annonces en haut du fil (administrateur). | Moyenne | Implémenté |
 | COMM-05 | Voir les prochains événements, les nouveaux collègues et les derniers remerciements. | Basse | Implémenté |
 
-### 4.10 Administration et modération
+### 4.10 Messagerie privée et affichage
+
+| Référence | Exigence | Priorité | État |
+|---|---|---:|---|
+| CHAT-01 | Échanger des messages privés à deux, en temps réel. | Haute | Implémenté |
+| CHAT-02 | Envoyer une photo, réagir à un message et annuler l’envoi de ses messages. | Moyenne | Implémenté |
+| CHAT-03 | Voir si le message est lu, si la personne écrit et si elle est en ligne. | Moyenne | Implémenté |
+| CHAT-04 | Discuter dans une fenêtre en bas de page ou dans la page Messages. | Moyenne | Implémenté |
+| CHAT-05 | Réserver les messages et leurs photos aux deux participants. | Haute | Implémenté |
+| UI-01 | Choisir entre un affichage clair et sombre. | Basse | Implémenté |
+
+### 4.11 Administration et modération
 
 | Référence | Exigence | Priorité | État |
 |---|---|---:|---|
@@ -246,6 +257,7 @@ Les principales données fonctionnelles sont :
 - mention et hashtag ;
 - signalement ;
 - événement et réponse des participants ;
+- conversation, participant, message, photo et réaction ;
 - remerciement ;
 - sondage, option et vote ;
 - publication enregistrée ;
@@ -299,6 +311,11 @@ Les relations et suppressions en cascade doivent être configurées pour éviter
 | PUT | `/api/posts/{id}/pin` | Épingler une annonce (administrateur) |
 | GET | `/api/home` | Consulter le résumé de la communauté |
 | GET | `/api/admin/engagement` | Consulter les indicateurs d’engagement |
+| GET | `/api/conversations` | Consulter ses conversations |
+| PUT | `/api/conversations/with/{userId}` | Ouvrir une conversation |
+| GET/POST | `/api/conversations/{id}/messages` | Lire ou envoyer des messages |
+| PUT | `/api/conversations/messages/{id}/reaction` | Réagir à un message |
+| DELETE | `/api/conversations/messages/{id}` | Annuler l’envoi d’un message |
 | GET | `/api/notifications` | Consulter les notifications |
 | POST | `/api/notifications/{id}/read` | Marquer une notification comme lue |
 | GET | `/hubs/notifications` | Connexion SignalR |
@@ -338,9 +355,8 @@ La recette doit vérifier au minimum :
 
 1. Ajouter la réinitialisation du mot de passe oublié.
 2. Ajouter les relations entre utilisateurs et les suggestions.
-3. Ajouter la messagerie privée temps réel.
-4. Ajouter les refresh tokens et une gestion de session renforcée.
-5. Déployer l’application et la base de données sur Azure.
+3. Ajouter les refresh tokens et une gestion de session renforcée.
+4. Déployer l’application et la base de données sur Azure.
 
 ## 13. Critères d’acceptation
 

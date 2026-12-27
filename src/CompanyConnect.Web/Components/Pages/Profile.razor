@@ -45,6 +45,10 @@ else if (profile is not null)
                         }
                     </div>
                 }
+                else
+                {
+                    <MessageButton UserId="@profile.Id" />
+                }
             </div>
 
             @if (actionError is not null)

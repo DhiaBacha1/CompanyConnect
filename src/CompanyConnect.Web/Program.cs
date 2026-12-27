@@ -50,6 +50,12 @@ builder.Services.AddHttpClient<CompanyConnect.Web.QuizzesApiClient>(c =>
 builder.Services.AddHttpClient<CompanyConnect.Web.KudosApiClient>(c =>
     c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
     .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddHttpClient<CompanyConnect.Web.ChatApiClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["ApiBaseUrl"]!))
+    .AddHttpMessageHandler<BearerTokenHandler>();
+builder.Services.AddScoped<LiveConnection>();
+builder.Services.AddScoped<UnreadCounters>();
+builder.Services.AddScoped<ChatWindows>();
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();

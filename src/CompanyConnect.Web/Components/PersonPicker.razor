@@ -11,7 +11,7 @@
     }
     else
     {
-        <input id="@InputId" class="form-control" placeholder="Type a name..." autocomplete="off"
+        <input id="@InputId" class="form-control" placeholder="@Placeholder" aria-label="@Placeholder" autocomplete="off"
                value="@text" @oninput="SearchAsync" />
         @if (people.Count > 0)
         {
@@ -38,6 +38,7 @@
 @code {
     [Parameter] public PersonDto? Value { get; set; }
     [Parameter] public EventCallback<PersonDto?> ValueChanged { get; set; }
+    [Parameter] public string Placeholder { get; set; } = "Type a name...";
     [Parameter] public Guid? Exclude { get; set; }
     [Parameter] public string? InputId { get; set; }
 

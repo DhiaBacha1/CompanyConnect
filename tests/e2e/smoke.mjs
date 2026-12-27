@@ -187,6 +187,81 @@ try {
     await assertFits();
     await page.screenshot({ path: 'quizzes-mobile.png', fullPage: true });
 
+    // Private messages: two people in two browsers.
+    const otherContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const other = await otherContext.newPage();
+    other.setDefaultTimeout(15000);
+    other.on('pageerror', e => problems.push(e.message));
+    await other.goto(`${base}/login`);
+    const signIn = other.getByRole('button', { name: 'Sign in' });
+    for (let i = 0; i < 20 && other.url().includes('/login'); i++) {
+        await other.getByPlaceholder('Email').fill('');
+        await other.getByPlaceholder('Email').fill('smoke-admin@example.com');
+        await other.getByPlaceholder('Password').fill('');
+        await other.getByPlaceholder('Password').fill('Smoke-Test-1!');
+        await other.getByPlaceholder('Password').press('Tab');
+        if (await signIn.isEnabled().catch(() => false)) await signIn.click().catch(() => { });
+        await other.waitForTimeout(700);
+    }
+    await other.locator('.feed-layout').waitFor();
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator('.nav-link', { hasText: 'People' }).click();
+    await page.locator('.social-card', { hasText: 'smoke-admin@example.com' }).getByRole('button', { name: 'Message' }).click();
+    const mine = page.locator('.chat-window');
+    await mine.getByPlaceholder('Aa').fill('Hi! Lunch at https://example.com ?');
+    await mine.getByPlaceholder('Aa').press('Enter');
+    await mine.locator('.chat-row.is-mine', { hasText: 'Lunch' }).waitFor();
+    await mine.getByText('Sent', { exact: true }).waitFor();
+    assert.equal(await mine.getByPlaceholder('Aa').inputValue(), '');
+
+    // It arrives without reloading: alert, badge, then the window.
+    await other.locator('.topbar-chat .icon-badge', { hasText: '1' }).waitFor();
+    await other.locator('.topbar-chat .icon-button').click();
+    await other.locator('.topbar-panel .conversation.is-unread', { hasText: 'Quiz Player' }).click();
+    const theirs = other.locator('.chat-window');
+    await theirs.locator('.chat-row', { hasText: 'Lunch' }).waitFor();
+    await mine.getByText('Seen', { exact: true }).waitFor();
+    await other.locator('.topbar-chat .icon-badge').waitFor({ state: 'detached' });
+    await mine.getByText('Active now').waitFor();
+
+    await theirs.getByPlaceholder('Aa').pressSequentially('Yes', { delay: 60 });
+    await mine.locator('.chat-typing').waitFor();
+    await theirs.getByPlaceholder('Aa').press('Enter');
+    await mine.locator('.chat-row:not(.is-mine)', { hasText: 'Yes' }).waitFor();
+
+    // Reaction, photo, unsend.
+    await mine.locator('.chat-row', { hasText: 'Yes' }).hover();
+    await mine.locator('.chat-row', { hasText: 'Yes' }).getByRole('button', { name: 'React or unsend' }).click();
+    await mine.getByRole('button', { name: 'React with 🎉' }).click();
+    await theirs.locator('.chat-reactions', { hasText: '🎉' }).waitFor();
+    const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await mine.locator('input[type=file]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') });
+    await mine.locator('.chat-attachment').waitFor();
+    await mine.getByRole('button', { name: 'Send', exact: true }).click();
+    await theirs.locator('img.chat-photo:not(.is-loading)').waitFor();
+    assert.equal(await theirs.locator('img.chat-photo').evaluate(i => i.naturalWidth), 1);
+    await page.screenshot({ path: 'chat-window.png' });
+    await mine.locator('.chat-row.is-mine', { hasText: 'Lunch' }).hover();
+    await mine.locator('.chat-row.is-mine', { hasText: 'Lunch' }).getByRole('button', { name: 'React or unsend' }).click();
+    await mine.getByRole('button', { name: 'Unsend' }).click();
+    await theirs.getByText('Quiz Player unsent a message').waitFor();
+
+    // The full page, in dark mode, then on a phone.
+    await page.locator('.app-topbar').getByRole('button', { name: 'Switch between light and dark mode' }).click();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.bsTheme), 'dark');
+    await page.locator('.nav-link', { hasText: 'Messages' }).click();
+    await page.locator('.messenger .conversation', { hasText: 'Smoke Tester' }).click();
+    await page.locator('.messenger-thread .chat-row', { hasText: 'Yes' }).waitFor();
+    await page.screenshot({ path: 'messages-dark.png' });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await assertFits();
+    await page.screenshot({ path: 'messages-mobile.png' });
+    await page.getByRole('link', { name: 'Back to the conversations' }).click();
+    await page.locator('.messenger .conversation', { hasText: 'Smoke Tester' }).waitFor();
+    await page.reload();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.bsTheme), 'dark', 'the theme is remembered');
+
     assert.deepEqual(problems, []);
     console.log('Smoke test passed');
 } catch (error) {

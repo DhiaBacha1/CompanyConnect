@@ -1,7 +1,9 @@
 @page "/notifications"
-@implements IAsyncDisposable
+@implements IDisposable
 @using CompanyConnect.Web
 @inject NotificationsApiClient Api
+@inject LiveConnection Live
+@inject UnreadCounters Counters
 @inject AuthTokenStore AuthTokenStore
 
 <PageTitle>Notifications · 5CA Connect</PageTitle>
@@ -72,7 +74,10 @@ else
 {
     error = await Api.MarkAllReadAsync();
     if (error is null && notifications is not null)
+    {
         notifications = notifications.Select(n => n with { IsRead = true }).ToList();
+        await Counters.RefreshNotificationsAsync();
+    }
 }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -92,25 +97,16 @@ else
         // Sans cette ligne, Blazor ne redessine pas la page après un chargement fait dans
         // OnAfterRenderAsync : elle resterait sur "Loading..." jusqu'à la prochaine notification.
         await InvokeAsync(StateHasChanged);
-
-        // La liste est déjà affichée : le temps réel est un bonus, une panne ne doit pas la casser.
-        try
-        {
-            Api.NotificationReceived += OnNotificationReceived;
-            await Api.StartAsync();
-        }
-        catch (Exception)
-        {
-            error = "Live updates are unavailable right now.";
-            await InvokeAsync(StateHasChanged);
-        }
+        Live.NotificationReceived += OnNotificationReceived;
     }
 
     private void OnNotificationReceived(NotificationDto notification)
     {
-        notifications ??= [];
-        notifications.Insert(0, notification);
-        _ = InvokeAsync(StateHasChanged);
+        _ = InvokeAsync(() =>
+        {
+            notifications?.Insert(0, notification);
+            StateHasChanged();
+        });
     }
 
     private async Task MarkReadAsync(Guid notificationId)
@@ -124,11 +120,9 @@ else
                 var notification = notifications![index];
                 notifications[index] = notification with { IsRead = true };
             }
+            await Counters.RefreshNotificationsAsync();
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        Api.NotificationReceived -= OnNotificationReceived;
-    }
+    public void Dispose() => Live.NotificationReceived -= OnNotificationReceived;
 }

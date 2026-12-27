@@ -1,0 +1,20 @@
+@using System.Text.RegularExpressions
+
+@* Plain text with clickable web addresses. Everything else is escaped by Blazor. *@
+@foreach (var part in Pattern.Split(Text))
+{
+    @if (Pattern.IsMatch(part))
+    {
+        <a href="@part" target="_blank" rel="noopener noreferrer">@part</a>
+    }
+    else
+    {
+        @part
+    }
+}
+
+@code {
+    private static readonly Regex Pattern = new(@"(https?://[^\s<>""]*[^\s<>"".,;:!?)\]])", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    [Parameter] public string Text { get; set; } = "";
+}

@@ -1,0 +1,109 @@
+@implements IDisposable
+@inject ChatApiClient Api
+@inject LiveConnection Live
+@inject AuthTokenStore Auth
+
+@if (error is not null)
+{
+    <p class="text-danger small p-3 mb-0" role="alert">@error</p>
+}
+else if (conversations is null)
+{
+    <p class="chat-hint">Loading...</p>
+}
+else if (conversations.Count == 0)
+{
+    <p class="chat-hint">No conversation yet. Search for a colleague to start one.</p>
+}
+else
+{
+    @foreach (var c in conversations)
+    {
+        <button type="button" class="conversation @(c.Id == SelectedId ? "is-selected" : "") @(c.Unread > 0 ? "is-unread" : "")"
+                @key="c.Id" @onclick="() => OnSelect.InvokeAsync(c)">
+            <span class="chat-avatar @(c.OtherOnline ? "is-online" : "")"><Avatar UserId="@c.OtherId" Name="@c.OtherName" /></span>
+            <span class="search-hit-text">
+                <strong>@c.OtherName</strong>
+                <small>@Preview(c)</small>
+            </span>
+            @if (c.Unread > 0)
+            {
+                <span class="conversation-unread" aria-label="@($"{c.Unread} unread")">@(c.Unread > 9 ? "9+" : c.Unread)</span>
+            }
+        </button>
+    }
+}
+
+@code {
+    [Parameter] public Guid? SelectedId { get; set; }
+    [Parameter] public EventCallback<ConversationDto> OnSelect { get; set; }
+
+    private List<ConversationDto>? conversations;
+    private bool loading;
+    private bool again;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Live.MessageChanged += OnMessageChanged;
+        Live.MessagesRead += OnMessagesRead;
+        Live.PresenceChanged += OnPresenceChanged;
+        Live.Reconnected += Reload;
+        await LoadAsync();
+    }
+
+    private string Preview(ConversationDto c)
+    {
+        if (c.LastMessage is not { } last) return "";
+        var text = last.IsDeleted ? "Message unsent" : last.Text.Length > 0 ? last.Text : "📷 Photo";
+        var at = last.SentAt.ToLocalTime();
+        var when = at.Date == DateTime.Today ? at.ToString("HH:mm") : at.ToString("d MMM");
+        return $"{(last.SenderId == Auth.UserId ? "You: " : "")}{(text.Length > 60 ? text[..60] : text)} · {when}";
+    }
+
+    private void OnMessageChanged(ChatMessageDto message, bool isNew) => Reload();
+    private void OnMessagesRead(Guid conversationId, Guid reader, DateTime at) => Reload();
+    private void OnPresenceChanged(Guid userId, bool online) => Reload();
+
+    private void Reload() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private async Task LoadAsync()
+    {
+        if (loading)
+        {
+            again = true;   // several updates at once need only one more reading
+            return;
+        }
+        loading = true;
+        try
+        {
+            do
+            {
+                again = false;
+                conversations = await Api.GetConversationsAsync();
+                error = null;
+            }
+            while (again);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Your conversations could not be loaded.";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        Live.MessageChanged -= OnMessageChanged;
+        Live.MessagesRead -= OnMessagesRead;
+        Live.PresenceChanged -= OnPresenceChanged;
+        Live.Reconnected -= Reload;
+    }
+}

@@ -39,6 +39,7 @@ flowchart LR
 		PlayQuiz((Jouer à un quiz))
 		Leaderboard((Consulter le classement))
 		SendKudos((Remercier un collègue))
+		Chat((Discuter en privé))
 		Vote((Voter à un sondage))
 		SavePost((Enregistrer une publication))
 		PinPost((Épingler une annonce))
@@ -90,6 +91,7 @@ flowchart LR
 	User --> PlayQuiz
 	User --> Leaderboard
 	User --> SendKudos
+	User --> Chat
 	User --> Vote
 	User --> SavePost
 	User --> LeaveGroup

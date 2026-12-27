@@ -1,0 +1,65 @@
+@implements IDisposable
+@inject UnreadCounters Counters
+@inject ChatWindows Windows
+@inject NavigationManager Navigation
+
+<div class="topbar-chat">
+    <button type="button" class="icon-button" aria-label="@Label("Messages", Counters.Conversations)" aria-expanded="@(open ? "true" : "false")" @onclick="ToggleAsync">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.8 3 3 6.7 3 11.3c0 2.5 1.1 4.6 3 6.1V21l3.3-1.8c.9.2 1.8.4 2.7.4 5.2 0 9-3.7 9-8.3S17.2 3 12 3z" /><path d="m7.5 13 3-3 2.6 2 3.4-2.6" /></svg>
+        @if (Counters.Conversations > 0)
+        {
+            <span class="icon-badge">@Short(Counters.Conversations)</span>
+        }
+    </button>
+    @if (open)
+    {
+        <button type="button" class="topbar-backdrop" aria-label="Close" @onclick="() => open = false"></button>
+        <div class="topbar-panel social-card">
+            <div class="d-flex justify-content-between align-items-center px-3 pt-3 pb-2">
+                <strong>Messages</strong>
+                <a class="small" href="/messages">See all</a>
+            </div>
+            <div class="topbar-panel-list"><ConversationList OnSelect="SelectAsync" /></div>
+        </div>
+    }
+</div>
+<a class="icon-button topbar-extra" href="/notifications" aria-label="@Label("Notifications", Counters.Notifications)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5h4" /></svg>
+    @if (Counters.Notifications > 0)
+    {
+        <span class="icon-badge">@Short(Counters.Notifications)</span>
+    }
+</a>
+
+@code {
+    private bool open;
+
+    private static string Short(int count) => count > 99 ? "99+" : count.ToString();
+    private static string Label(string name, int count) => count == 0 ? name : $"{name}, {count} unread";
+
+    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+
+    private async Task ToggleAsync()
+    {
+        if (open)
+            open = false;
+        else if (Windows.IsMessagesPage || !await Windows.HasRoomAsync())
+            Navigation.NavigateTo("/messages");
+        else
+            open = true;
+    }
+
+    private Task SelectAsync(ConversationDto conversation)
+    {
+        open = false;
+        return Windows.ShowAsync(conversation);
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => _ = InvokeAsync(() =>
+    {
+        open = false;
+        StateHasChanged();
+    });
+
+    public void Dispose() => Navigation.LocationChanged -= OnLocationChanged;
+}

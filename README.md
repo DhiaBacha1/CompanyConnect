@@ -2,7 +2,7 @@
 
 > Le code garde son nom technique `CompanyConnect` (projets, base de données, secrets).
 
-Réseau social interne d'entreprise : publications avec images, réactions, commentaires, mentions, hashtags, sondages, groupes, événements, quiz avec classement, félicitations entre collègues, notifications en temps réel, modération et tableaux de bord.
+Réseau social interne d'entreprise : publications avec images, réactions, commentaires, mentions, hashtags, sondages, groupes, événements, quiz avec classement, messagerie privée, félicitations entre collègues, notifications en temps réel, modération et tableaux de bord.
 
 **Technologies :** .NET 10, ASP.NET Core Web API, Blazor Web App (Interactive Server), Entity Framework Core, SQL Server LocalDB, ASP.NET Core Identity, JWT, SignalR, xUnit.
 

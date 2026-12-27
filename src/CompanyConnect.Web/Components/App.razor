@@ -5,6 +5,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <script>
+        // Before the first paint, so that a dark page never flashes white.
+        (() => {
+            let theme = null;
+            try { theme = localStorage.getItem("theme"); } catch { /* private browsing */ }
+            document.documentElement.dataset.bsTheme =
+                theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        })();
+    </script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />

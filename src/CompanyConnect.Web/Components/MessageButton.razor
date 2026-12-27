@@ -1,0 +1,21 @@
+@inject ChatWindows Windows
+
+<button type="button" class="btn btn-soft btn-sm" disabled="@busy" @onclick="OpenAsync">Message</button>
+@if (error is not null)
+{
+    <span class="text-danger small" role="alert">@error</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid UserId { get; set; }
+
+    private bool busy;
+    private string? error;
+
+    private async Task OpenAsync()
+    {
+        busy = true;
+        error = await Windows.OpenWithAsync(UserId);
+        busy = false;
+    }
+}

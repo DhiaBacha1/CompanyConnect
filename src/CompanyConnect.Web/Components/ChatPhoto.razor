@@ -1,0 +1,51 @@
+@inject ChatApiClient Api
+@inject IJSRuntime JS
+
+@* A private photo needs the user's session, which an <img> address cannot carry:
+   the server fetches it and hands the bytes to the browser. *@
+@if (failed)
+{
+    <span class="chat-photo-error">This photo could not be loaded.</span>
+}
+else
+{
+    <img @ref="image" class="chat-photo @(ready ? "" : "is-loading")" alt="Shared photo" />
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid MessageId { get; set; }
+    [Parameter] public EventCallback OnReady { get; set; }
+
+    private ElementReference image;
+    private bool ready;
+    private bool failed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var data = await Api.GetImageAsync(MessageId);
+            if (data is null)
+            {
+                failed = true;
+            }
+            else
+            {
+                using var stream = new DotNetStreamReference(new MemoryStream(data));
+                await JS.InvokeVoidAsync("connectUi.showImage", image, stream);
+                ready = true;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            failed = true;
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+            return;   // the page was closed meanwhile
+        }
+        StateHasChanged();
+        await OnReady.InvokeAsync();
+    }
+}

@@ -46,7 +46,8 @@ dotnet ef migrations bundle --project src/CompanyConnect.Infrastructure --startu
 
 ## Limites à traiter avant d'aller plus loin
 
-1. **Une seule instance de l'API.** Avec plusieurs instances, il faut Azure SignalR Service pour les notifications en temps réel, un compteur d'échecs de connexion partagé (Redis) et un verrou pour les rappels d'événements.
+1. **Une seule instance de l'API.** Avec plusieurs instances, il faut Azure SignalR Service pour les notifications et la messagerie en temps réel, un état « en ligne » et un compteur d'échecs de connexion partagés (Redis) et un verrou pour les rappels d'événements.
 2. **Photos en base.** Elles sont stockées dans SQL. Les déplacer vers Azure Blob Storage quand le volume augmente.
 3. **Photos accessibles par lien.** Une photo s'ouvre sans connexion pour qui possède son adresse, impossible à deviner. À remplacer par des liens signés si les photos sont confidentielles.
-4. **Connexion d'entreprise.** Aujourd'hui, toute personne qui atteint le site peut créer un compte. Avant une vraie mise en ligne, passer à Microsoft Entra ID, ou au minimum limiter les adresses e-mail acceptées.
+4. **Confidentialité de la messagerie.** L'API réserve les conversations à leurs participants, administrateurs compris. Les messages ne sont pas chiffrés de bout en bout : une personne qui a accès à la base peut les lire. Limiter cet accès et fixer une durée de conservation avec 5CA.
+5. **Connexion d'entreprise.** Aujourd'hui, toute personne qui atteint le site peut créer un compte. Avant une vraie mise en ligne, passer à Microsoft Entra ID, ou au minimum limiter les adresses e-mail acceptées.

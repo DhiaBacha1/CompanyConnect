@@ -2,6 +2,7 @@
 
 @code {
     [Parameter] public int UnreadNotifications { get; set; }
+    [Parameter] public int UnreadConversations { get; set; }
     [Parameter] public bool IsAdmin { get; set; }
     [Parameter] public bool IsAuthenticated { get; set; }
 [Parameter] public EventCallback OnLogout { get; set; }
@@ -12,6 +13,13 @@
     <span class="nav-section-label">Explore</span>
     <NavLink class="nav-link" href="feed"><span class="nav-icon">▣</span>Feed</NavLink>
     <NavLink class="nav-link" href="search"><span class="nav-icon">⌕</span>Search</NavLink>
+    <NavLink class="nav-link" href="messages">
+        <span class="nav-icon">✎</span>Messages
+        @if (UnreadConversations > 0)
+        {
+            <span class="badge bg-danger ms-auto">@UnreadConversations</span>
+        }
+    </NavLink>
     <NavLink class="nav-link" href="groups"><span class="nav-icon">◎</span>Groups</NavLink>
     <NavLink class="nav-link" href="events"><span class="nav-icon">▦</span>Events</NavLink>
     <NavLink class="nav-link" href="kudos"><span class="nav-icon">♥</span>Kudos</NavLink>
@@ -34,6 +42,7 @@
 <NavLink class="nav-link" href="admin/reports"><span class="nav-icon">⚑</span>Moderation</NavLink>
     }
     <span class="nav-section-label">Account</span>
+    <ThemeToggle Class="nav-link" ShowText="true" />
     @if (IsAuthenticated)
 {
     <button type="button" class="nav-link" @onclick="OnLogout"><span class="nav-icon">⏻</span>Log out</button>

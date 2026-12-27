@@ -1,0 +1,525 @@
+@implements IAsyncDisposable
+@inject ChatApiClient Api
+@inject LiveConnection Live
+@inject AuthTokenStore Auth
+@inject IJSRuntime JS
+
+<section class="chat @(Compact ? "is-compact" : "")" aria-label="@($"Conversation with {Conversation.OtherName}")" @ref="root">
+    <header class="chat-header">
+        @HeaderStart
+        <a class="chat-person author-link" href="/profile/@Conversation.OtherId">
+            <span class="chat-avatar @(online ? "is-online" : "")"><Avatar UserId="@Conversation.OtherId" Name="@Conversation.OtherName" Class="avatar-sm" /></span>
+            <span class="search-hit-text">
+                <strong>@Conversation.OtherName</strong>
+                <small>@(online ? "Active now" : "Offline")</small>
+            </span>
+        </a>
+        @HeaderEnd
+    </header>
+
+    <div class="chat-scroll" @ref="scroll" tabindex="0" role="log" aria-label="Messages">
+        @if (messages is null)
+        {
+            if (error is null)
+            {
+                <p class="chat-hint">Loading...</p>
+            }
+        }
+        else
+        {
+            @if (hasMore)
+            {
+                <button type="button" class="btn btn-soft btn-sm chat-more" disabled="@loadingOlder" @onclick="LoadOlderAsync">
+                    @(loadingOlder ? "Loading..." : "Show earlier messages")
+                </button>
+            }
+            else if (messages.Count == 0)
+            {
+                <p class="chat-hint">Say hello to @Conversation.OtherName. Only the two of you can see this conversation here.</p>
+            }
+
+            @for (var i = 0; i < messages.Count; i++)
+            {
+                var message = messages[i];
+                var previous = i > 0 ? messages[i - 1] : null;
+                var next = i < messages.Count - 1 ? messages[i + 1] : null;
+                var mine = message.SenderId == Auth.UserId;
+                var newBlock = previous is null || message.SentAt - previous.SentAt > TimeSpan.FromMinutes(30);
+                var lastOfRun = next is null || next.SenderId != message.SenderId || next.SentAt - message.SentAt > TimeSpan.FromMinutes(30);
+                <div class="chat-item" @key="message.Id">
+                    @if (newBlock)
+                    {
+                        <p class="chat-time">@When(message.SentAt.ToLocalTime())</p>
+                    }
+                    <div class="chat-row @(mine ? "is-mine" : "") @(lastOfRun ? "is-last" : "")">
+                        @if (!mine)
+                        {
+                            <span class="chat-row-avatar">
+                                @if (lastOfRun)
+                                {
+                                    <Avatar UserId="@message.SenderId" Name="@message.SenderName" Class="avatar-xs" />
+                                }
+                            </span>
+                        }
+                        <div class="chat-content">
+                            @if (message.IsDeleted)
+                            {
+                                <div class="chat-bubble is-unsent">@(mine ? "You unsent a message" : $"{message.SenderName} unsent a message")</div>
+                            }
+                            else
+                            {
+                                @if (message.HasImage)
+                                {
+                                    <ChatPhoto MessageId="@message.Id" OnReady="OnPhotoReady" />
+                                }
+                                @if (message.Text.Length > 0)
+                                {
+                                    <div class="chat-bubble @(IsEmoji(message.Text) ? "is-emoji" : "")" title="@message.SentAt.ToLocalTime().ToString("g")"><LinkText Text="@message.Text" /></div>
+                                }
+                                @if (message.Reactions.Count > 0)
+                                {
+                                    <button type="button" class="chat-reactions" @onclick="() => ToggleMenu(message.Id)"
+                                            aria-label="@($"Reactions: {string.Join(" ", message.Reactions.Select(r => r.Emoji))}")">
+                                        @string.Join("", message.Reactions.Select(r => r.Emoji).Distinct())@(message.Reactions.Count > 1 ? $" {message.Reactions.Count}" : "")
+                                    </button>
+                                }
+                            }
+                        </div>
+                        @if (!message.IsDeleted)
+                        {
+                            <div class="chat-tools">
+                                <button type="button" class="chat-tool" aria-label="React or unsend" aria-expanded="@(menuFor == message.Id ? "true" : "false")"
+                                        @onclick="() => ToggleMenu(message.Id)">☺</button>
+                            </div>
+                        }
+                    </div>
+                    @if (menuFor == message.Id && !message.IsDeleted)
+                    {
+                        <div class="chat-menu @(mine ? "is-mine" : "")">
+                            @foreach (var emoji in Emojis)
+                            {
+                                var chosen = message.Reactions.Any(r => r.UserId == Auth.UserId && r.Emoji == emoji);
+                                <button type="button" class="reaction-option @(chosen ? "is-mine" : "")" aria-label="@($"React with {emoji}")" aria-pressed="@(chosen ? "true" : "false")"
+                                        @onclick="() => ReactAsync(message, chosen ? null : emoji)">@emoji</button>
+                            }
+                            @if (mine)
+                            {
+                                <button type="button" class="link-action link-danger ms-1" @onclick="() => UnsendAsync(message)">Unsend</button>
+                            }
+                        </div>
+                    }
+                    @if (message.Id == statusFor)
+                    {
+                        <p class="chat-status">@(message.SentAt <= readAt ? "Seen" : "Sent")</p>
+                    }
+                </div>
+            }
+        }
+        @if (typing)
+        {
+            <div class="chat-row is-last" role="status" aria-label="@($"{Conversation.OtherName} is typing")">
+                <span class="chat-row-avatar"><Avatar UserId="@Conversation.OtherId" Name="@Conversation.OtherName" Class="avatar-xs" /></span>
+                <span class="chat-bubble chat-typing"><i></i><i></i><i></i></span>
+            </div>
+        }
+    </div>
+
+    @if (error is not null)
+    {
+        <p class="chat-error text-danger" role="alert">@error</p>
+    }
+
+    @if (!Conversation.CanReply)
+    {
+        <p class="chat-hint border-top">This account is no longer active. You can still read the conversation.</p>
+    }
+    else
+    {
+        @if (photo is not null)
+        {
+            <div class="chat-attachment">
+                <span class="text-truncate">📷 @photo.FileName</span>
+                <button type="button" class="link-action link-danger" @onclick="() => photo = null">Remove</button>
+            </div>
+        }
+        @if (emojiOpen)
+        {
+            <div class="chat-emojis" role="group" aria-label="Emojis">
+                @foreach (var emoji in ComposerEmojis)
+                {
+                    <button type="button" class="reaction-option" @onclick="() => draft += emoji">@emoji</button>
+                }
+            </div>
+        }
+        <div class="chat-composer">
+            <label class="chat-tool" title="Send a photo">
+                📷
+                <span class="visually-hidden">Send a photo</span>
+                <InputFile @key="fileKey" OnChange="PickPhotoAsync" class="visually-hidden" accept="image/png,image/jpeg,image/webp,image/gif" />
+            </label>
+            <button type="button" class="chat-tool" aria-label="Emojis" aria-expanded="@(emojiOpen ? "true" : "false")" @onclick="() => emojiOpen = !emojiOpen">☺</button>
+            <textarea class="form-control" rows="1" maxlength="2000" placeholder="Aa" aria-label="@($"Message to {Conversation.OtherName}")"
+                      @ref="input" value="@draft" @oninput="OnInput"></textarea>
+            @if (CanSend)
+            {
+                <button type="button" class="chat-send" @key="@("send")" aria-label="Send" disabled="@sending" @onclick="SendAsync">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 22 12 3 3.5V10l12 2-12 2z" /></svg>
+                </button>
+            }
+            else
+            {
+                <button type="button" class="chat-send is-like" @key="@("like")" aria-label="Send a thumbs up" disabled="@sending" @onclick="SendLikeAsync">👍</button>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private static readonly string[] Emojis = ["👍", "❤️", "😂", "😮", "😢", "🎉"];
+    private static readonly string[] ComposerEmojis = ["😀", "😂", "😊", "😍", "😎", "🤔", "😅", "😢", "👍", "👏", "🙏", "💪", "🎉", "❤️", "🔥", "✅"];
+
+    [Parameter, EditorRequired] public ConversationDto Conversation { get; set; } = null!;
+    [Parameter] public bool Compact { get; set; }
+    [Parameter] public RenderFragment? HeaderStart { get; set; }
+    [Parameter] public RenderFragment? HeaderEnd { get; set; }
+
+    private enum ScrollTo { None, End, Keep }
+
+    private ElementReference root;
+    private ElementReference scroll;
+    private ElementReference input;
+    private DotNetObjectReference<ChatThread>? self;
+    private List<ChatMessageDto>? messages;
+    private ImageUpload? photo;
+    private ScrollTo pendingScroll;
+    private string draft = "";
+    private string? error;
+    private bool online;
+    private bool hasMore;
+    private bool loadingOlder;
+    private bool sending;
+    private bool emojiOpen;
+    private bool typing;
+    private bool disposed;
+    private int typingVersion;
+    private int fileKey;
+    private Guid? menuFor;
+    private DateTime? readAt;
+    private DateTime lastTypingSent;
+
+    private bool CanSend => photo is not null || !string.IsNullOrWhiteSpace(draft);
+
+    // "Seen" or "Sent" only appears under my last message, when nothing follows it.
+    private Guid? statusFor => messages is [.., { IsDeleted: false } last] && last.SenderId == Auth.UserId ? last.Id : null;
+
+    // The parent uses one component per conversation (@key), so this runs once.
+    protected override async Task OnInitializedAsync()
+    {
+        online = Conversation.OtherOnline;
+        readAt = Conversation.OtherReadAt;
+        Live.MessageChanged += OnMessageChanged;
+        Live.MessagesRead += OnMessagesRead;
+        Live.Typing += OnTyping;
+        Live.PresenceChanged += OnPresenceChanged;
+        Live.Reconnected += OnReconnected;
+        await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        try
+        {
+            if (firstRender)
+            {
+                self = DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("connectUi.chat", root, self);
+            }
+            if (pendingScroll != ScrollTo.None)
+            {
+                var target = pendingScroll;
+                pendingScroll = ScrollTo.None;
+                await JS.InvokeVoidAsync(target == ScrollTo.End ? "connectUi.scrollToEnd" : "connectUi.restoreScroll", scroll);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // the page was closed
+        }
+    }
+
+    // =====================================================================
+    //  Loading
+    // =====================================================================
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var page = await Api.GetMessagesAsync(Conversation.Id);
+            messages = page?.Messages ?? [];
+            hasMore = page?.HasMore ?? false;
+            error = null;
+            pendingScroll = ScrollTo.End;
+            await MarkReadAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            error = Describe(ex);
+        }
+    }
+
+    private async Task LoadOlderAsync()
+    {
+        if (loadingOlder || messages is not { Count: > 0 }) return;
+        loadingOlder = true;
+        try
+        {
+            var page = await Api.GetMessagesAsync(Conversation.Id, messages[0].Id);
+            if (page is null) return;
+            await JS.InvokeVoidAsync("connectUi.rememberScroll", scroll);
+            var known = messages.Select(m => m.Id).ToHashSet();
+            messages.InsertRange(0, page.Messages.Where(m => !known.Contains(m.Id)));
+            hasMore = page.HasMore;
+            pendingScroll = ScrollTo.Keep;   // the reader stays on the same message
+        }
+        catch (HttpRequestException ex)
+        {
+            error = Describe(ex);
+        }
+        finally
+        {
+            loadingOlder = false;
+        }
+    }
+
+    // Only when the tab is in front: a message in a hidden tab was not seen.
+    [JSInvokable]
+    public async Task MarkReadAsync()
+    {
+        if (disposed || messages is not { Count: > 0 }) return;
+        try
+        {
+            if (await JS.InvokeAsync<bool>("connectUi.isVisible"))
+                await Api.MarkReadAsync(Conversation.Id);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JSDisconnectedException or TaskCanceledException)
+        {
+            // it stays unread, and will be marked next time
+        }
+    }
+
+    // =====================================================================
+    //  Live updates
+    // =====================================================================
+
+    private void OnMessageChanged(ChatMessageDto message, bool isNew)
+    {
+        if (message.ConversationId != Conversation.Id) return;
+        _ = InvokeAsync(async () =>
+        {
+            Apply(message);
+            if (isNew && message.SenderId != Auth.UserId)
+            {
+                typing = false;
+                await MarkReadAsync();
+            }
+            StateHasChanged();
+        });
+    }
+
+    // The same message can arrive twice: as the answer to my request, and live.
+    private void Apply(ChatMessageDto message)
+    {
+        if (messages is null) return;
+        var index = messages.FindIndex(m => m.Id == message.Id);
+        if (index >= 0)
+        {
+            messages[index] = message;
+            return;
+        }
+        if (message.IsDeleted || (messages.Count > 0 && message.SentAt < messages[0].SentAt)) return;   // an older page
+        var after = messages.FindLastIndex(m => m.SentAt <= message.SentAt);
+        messages.Insert(after + 1, message);
+        pendingScroll = ScrollTo.End;
+    }
+
+    private void OnMessagesRead(Guid conversationId, Guid reader, DateTime at)
+    {
+        if (conversationId != Conversation.Id || reader == Auth.UserId) return;
+        _ = InvokeAsync(() =>
+        {
+            readAt = at;
+            StateHasChanged();
+        });
+    }
+
+    private void OnTyping(Guid conversationId, Guid userId)
+    {
+        if (conversationId != Conversation.Id || userId == Auth.UserId) return;
+        _ = InvokeAsync(async () =>
+        {
+            var version = ++typingVersion;
+            if (!typing) pendingScroll = ScrollTo.End;
+            typing = true;
+            StateHasChanged();
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            if (version != typingVersion || disposed) return;
+            typing = false;
+            StateHasChanged();
+        });
+    }
+
+    private void OnPresenceChanged(Guid userId, bool isOnline)
+    {
+        if (userId != Conversation.OtherId) return;
+        _ = InvokeAsync(() =>
+        {
+            online = isOnline;
+            StateHasChanged();
+        });
+    }
+
+    private void OnReconnected() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    // =====================================================================
+    //  Writing
+    // =====================================================================
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        draft = e.Value?.ToString() ?? "";
+        if (draft.Length == 0 || DateTime.UtcNow - lastTypingSent < TimeSpan.FromSeconds(3)) return;
+        lastTypingSent = DateTime.UtcNow;
+        _ = Live.SendTypingAsync(Conversation.Id);
+    }
+
+    private async Task PickPhotoAsync(InputFileChangeEventArgs e)
+    {
+        const long maxBytes = 5 * 1024 * 1024;
+        error = null;
+        try
+        {
+            if (e.File.Size > maxBytes)
+            {
+                error = "The photo is larger than 5 MB.";
+                return;
+            }
+            using var buffer = new MemoryStream();
+            await using var stream = e.File.OpenReadStream(maxBytes);
+            await stream.CopyToAsync(buffer);
+            photo = new ImageUpload(e.File.Name, e.File.ContentType, buffer.ToArray());
+        }
+        catch (IOException)
+        {
+            error = "The photo could not be read.";
+        }
+        finally
+        {
+            fileKey++;   // the same photo can be chosen again
+        }
+    }
+
+    private Task SendAsync() => CanSend ? SendAsync(draft, photo) : Task.CompletedTask;
+
+    private Task SendLikeAsync() => SendAsync("👍", null);
+
+    private async Task SendAsync(string text, ImageUpload? image)
+    {
+        if (sending) return;
+        sending = true;
+        error = null;
+        // Emptied at once, so that the next message can be typed while this one leaves.
+        var (savedDraft, savedPhoto) = (draft, photo);
+        draft = "";
+        photo = null;
+        emojiOpen = false;
+        lastTypingSent = default;
+        try
+        {
+            var (message, problem) = await Api.SendAsync(Conversation.Id, text, image);
+            if (message is not null) Apply(message);
+            error = problem;
+        }
+        catch (HttpRequestException ex)
+        {
+            error = Describe(ex);
+        }
+        finally
+        {
+            sending = false;
+        }
+        if (error is null) return;
+        draft = draft.Length == 0 ? savedDraft : draft;   // nothing is lost when it fails
+        photo ??= savedPhoto;
+    }
+
+    private void ToggleMenu(Guid messageId) => menuFor = menuFor == messageId ? null : messageId;
+
+    private Task ReactAsync(ChatMessageDto message, string? emoji) => RunAsync(() => Api.ReactAsync(message.Id, emoji));
+
+    private Task UnsendAsync(ChatMessageDto message) => RunAsync(() => Api.UnsendAsync(message.Id));
+
+    // The result comes back through the live connection, or by reloading when it is down.
+    private async Task RunAsync(Func<Task<string?>> action)
+    {
+        menuFor = null;
+        try
+        {
+            error = await action();
+            if (error is null && !Live.IsConnected) await LoadAsync();
+        }
+        catch (HttpRequestException ex)
+        {
+            error = Describe(ex);
+        }
+    }
+
+    // =====================================================================
+    //  Display
+    // =====================================================================
+
+    // A photo takes its height once loaded, which would leave the last message below the fold.
+    private async Task OnPhotoReady()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("connectUi.stayAtEnd", scroll);
+        }
+        catch (JSDisconnectedException)
+        {
+            // the page was closed
+        }
+    }
+
+    private static string When(DateTime at) => at.Date == DateTime.Today ? at.ToString("HH:mm")
+        : at > DateTime.Today.AddDays(-6) ? at.ToString("ddd HH:mm")
+        : at.ToString("d MMM yyyy, HH:mm");
+
+    // One to three emojis alone are shown big, without a bubble.
+    private static bool IsEmoji(string text)
+        => new System.Globalization.StringInfo(text).LengthInTextElements <= 3
+            && text.EnumerateRunes().All(r => r.Value is 0x200D or 0xFE0F or (>= 0x2600 and <= 0x27BF) or >= 0x1F000);
+
+    private static string Describe(HttpRequestException ex) => ex.StatusCode switch
+    {
+        System.Net.HttpStatusCode.Unauthorized => "Your session has expired. Please sign in again.",
+        null => "Cannot reach the API. Is it running?",
+        _ => "This did not work. Please try again."
+    };
+
+    public ValueTask DisposeAsync()
+    {
+        disposed = true;
+        Live.MessageChanged -= OnMessageChanged;
+        Live.MessagesRead -= OnMessagesRead;
+        Live.Typing -= OnTyping;
+        Live.PresenceChanged -= OnPresenceChanged;
+        Live.Reconnected -= OnReconnected;
+        self?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}

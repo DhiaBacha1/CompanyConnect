@@ -1,5 +1,6 @@
 ﻿@page "/people"
 @using CompanyConnect.Web
+@inject AuthTokenStore Auth
 @inject CommunityApiClient Api
 
 <PageTitle>People · 5CA Connect</PageTitle>
@@ -45,6 +46,10 @@ else
                                     : string.Join(" · ", new[] { person.JobTitle, person.Department }.Where(s => !string.IsNullOrWhiteSpace(s))))
                             </div>
                             <div class="text-muted small text-truncate">@person.Email</div>
+                            @if (person.Id != Auth.UserId)
+                            {
+                                <div class="mt-2"><MessageButton UserId="@person.Id" /></div>
+                            }
                         </div>
                     </div>
                 </div>
