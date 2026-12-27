@@ -15,6 +15,7 @@ using CompanyConnect.Application.Search;
 using CompanyConnect.Application.Events;
 using CompanyConnect.Application.Quizzes;
 using CompanyConnect.Application.Home;
+using CompanyConnect.Application.Chat;
 using CompanyConnect.Application.Recognition;
 
 
@@ -55,6 +56,10 @@ public static class DependencyInjection
         services.AddScoped<IKudosService, KudosService>();
         services.AddScoped<IPostToolsService, PostToolsService>();
         services.AddScoped<IHomeService, HomeService>();
+        services.AddScoped<IChatService, ChatService>();
+        services.AddScoped<IChatPublisher, SignalRChatPublisher>();
+        services.AddSingleton<PresenceTracker>();
+        services.AddSingleton<IPresence>(provider => provider.GetRequiredService<PresenceTracker>());
         services.AddScoped<IEngagementAnalyticsService, EngagementAnalyticsService>();
         return services;
     }

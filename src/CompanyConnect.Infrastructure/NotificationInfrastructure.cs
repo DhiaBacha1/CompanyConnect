@@ -1,13 +1,9 @@
 using CompanyConnect.Application.Notifications;
 using CompanyConnect.Domain.Entities;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 
 namespace CompanyConnect.Infrastructure;
-
-[Authorize]
-public class NotificationsHub : Hub;
 
 public class NotificationRepository(AppDbContext db) : INotificationRepository
 {

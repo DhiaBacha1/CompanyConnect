@@ -139,6 +139,7 @@ public sealed class EngagementAnalyticsService(AppDbContext db, TimeProvider clo
             await CountAsync("Quizzes finished",
                 db.QuizAttempts.Where(a => a.FinishedAt != null).Select(a => a.FinishedAt!.Value)),
             await CountAsync("Event answers", db.EventAttendees.Select(a => a.RespondedAt)),
+            await CountAsync("Private messages", db.ChatMessages.Select(m => m.SentAt)),   // how many, never what
             await CountAsync("Posts saved", db.SavedPosts.Select(s => s.SavedAt))
         ];
     }

@@ -196,7 +196,7 @@ public sealed class PostExtrasService(
             .ToList();
     }
 
-    private static string? DetectImageType(byte[] d)
+    internal static string? DetectImageType(byte[] d)
     {
         if (d.Length >= 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF)
             return "image/jpeg";

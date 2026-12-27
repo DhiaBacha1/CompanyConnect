@@ -24,6 +24,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
     public DbSet<CommentMention> CommentMentions => Set<CommentMention>();
     public DbSet<PostTag> PostTags => Set<PostTag>();
 
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<ConversationMember> ConversationMembers => Set<ConversationMember>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<ChatImage> ChatImages => Set<ChatImage>();
+    public DbSet<ChatReaction> ChatReactions => Set<ChatReaction>();
     public DbSet<Kudos> Kudos => Set<Kudos>();
     public DbSet<PostPoll> PostPolls => Set<PostPoll>();
     public DbSet<PollOption> PollOptions => Set<PollOption>();
@@ -167,6 +172,51 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasIndex(x => new { x.GroupId, x.LeftAt });
             // Deleting a group deletes its departure log too.
             e.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<Conversation>(e =>
+        {
+            e.Property(x => x.DirectKey).HasMaxLength(80).IsRequired();
+            e.HasIndex(x => x.DirectKey).IsUnique();   // one conversation per pair of people
+            e.HasIndex(x => x.LastMessageAt);
+        });
+
+        b.Entity<ConversationMember>(e =>
+        {
+            e.HasKey(x => new { x.ConversationId, x.UserId });
+            e.HasOne(x => x.Conversation).WithMany().HasForeignKey(x => x.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
+        });
+
+        b.Entity<ChatMessage>(e =>
+        {
+            e.Property(x => x.Text).HasMaxLength(2000).IsRequired();
+            e.HasOne(x => x.Conversation).WithMany().HasForeignKey(x => x.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Sender).WithMany().HasForeignKey(x => x.SenderId)
+                .OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => new { x.ConversationId, x.SentAt });
+        });
+
+        b.Entity<ChatImage>(e =>
+        {
+            e.HasKey(x => x.MessageId);   // one photo per message
+            e.Property(x => x.MessageId).ValueGeneratedNever();
+            e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            e.HasOne(x => x.Message).WithMany().HasForeignKey(x => x.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<ChatReaction>(e =>
+        {
+            e.HasKey(x => new { x.MessageId, x.UserId });   // one reaction per person
+            e.Property(x => x.Emoji).HasMaxLength(16).IsRequired();
+            e.HasOne(x => x.Message).WithMany().HasForeignKey(x => x.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.NoAction);
         });
 
         b.Entity<Kudos>(e =>
