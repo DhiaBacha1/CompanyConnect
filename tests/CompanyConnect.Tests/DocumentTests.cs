@@ -60,7 +60,7 @@ public sealed class DocumentTests : IDisposable
     public async Task OnlyPeopleWhoSeeThePost_CanDownload()
     {
         connection.Open();
-        await using var db = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
+        await using var db = new SqliteAppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
         await db.Database.EnsureCreatedAsync();
         var ann = new User { DisplayName = "Ann", Email = "ann@company.com" };
         var eve = new User { DisplayName = "Eve", Email = "eve@company.com" };
