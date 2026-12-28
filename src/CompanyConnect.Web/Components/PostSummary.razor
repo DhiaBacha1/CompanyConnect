@@ -12,7 +12,7 @@
         </div>
 
         <p class="post-content"><RichText Text="@Post.Content" Mentions="@(Extras?.Mentions ?? [])" /></p>
-        <PostImages ImageIds="@(Extras?.ImageIds ?? [])" />
+        <PostImages Images="@(Extras?.Images ?? [])" />
 
         @if (Extras is { Reactions.Count: > 0 })
         {

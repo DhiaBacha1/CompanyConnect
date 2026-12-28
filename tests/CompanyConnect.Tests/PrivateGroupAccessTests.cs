@@ -1,3 +1,4 @@
+using CompanyConnect.Application.Media;
 using CompanyConnect.Application.Engagement;
 using CompanyConnect.Application.Notifications;
 using CompanyConnect.Application.Posts;
@@ -110,8 +111,8 @@ public sealed class PrivateGroupAccessTests : IDisposable
         var user = new CurrentUser(outsider);
         await new CreateCommentHandler(Comments(outsider), user, sent)
             .HandleAsync(new CreateCommentCommand(publicPost.Id, "Hi"));
-        await new PostExtrasService(db, user, sent).SetReactionAsync(publicPost.Id, "Love");
-        await new PostExtrasService(db, user, sent).SetReactionAsync(feedPost.Id, "Love");
+        await new PostExtrasService(db, user, sent, new MemoryPhotoStore(), new MediaLinks("test", TimeProvider.System)).SetReactionAsync(publicPost.Id, "Love");
+        await new PostExtrasService(db, user, sent, new MemoryPhotoStore(), new MediaLinks("test", TimeProvider.System)).SetReactionAsync(feedPost.Id, "Love");
 
         Assert.Equal(
             [$"/posts/{publicPost.Id}", $"/posts/{publicPost.Id}", $"/posts/{feedPost.Id}"],
@@ -119,7 +120,8 @@ public sealed class PrivateGroupAccessTests : IDisposable
     }
 
     private CommentRepository Comments(User user) => new(db, new CurrentUser(user));
-    private PostExtrasService Extras(User user) => new(db, new CurrentUser(user), new NoNotifications());
+    private PostExtrasService Extras(User user) => new(db, new CurrentUser(user), new NoNotifications(),
+        new MemoryPhotoStore(), new MediaLinks("test", TimeProvider.System));
 
     public void Dispose()
     {

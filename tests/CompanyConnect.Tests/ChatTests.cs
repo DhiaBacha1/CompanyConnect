@@ -18,6 +18,7 @@ public sealed class ChatTests : IDisposable
     private readonly FakeClock clock = new();
     private readonly Recorder sent = new();
     private readonly PresenceTracker presence = new();
+    private readonly MemoryPhotoStore photos = new();
     private readonly User ann = new() { DisplayName = "Ann", Email = "ann@company.com" };
     private readonly User bob = new() { DisplayName = "Bob", Email = "bob@company.com" };
     private readonly User eve = new() { DisplayName = "Eve", Email = "eve@company.com" };
@@ -201,7 +202,7 @@ public sealed class ChatTests : IDisposable
         await Chat(from).SendAsync(conversationId, text, null);
     }
 
-    private ChatService Chat(User user) => new(db, new CurrentUser(user), sent, presence, clock);
+    private ChatService Chat(User user) => new(db, new CurrentUser(user), sent, presence, clock, photos);
 
     public void Dispose()
     {

@@ -68,6 +68,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         {
             e.HasKey(x => x.UserId);   // one avatar per user
             e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            e.Property(x => x.BlobName).HasMaxLength(100);
             e.Property(x => x.Data).IsRequired();
             e.HasOne(x => x.User).WithOne().HasForeignKey<UserAvatar>(x => x.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
@@ -139,6 +140,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
         b.Entity<PostImage>(e =>
         {
             e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            e.Property(x => x.BlobName).HasMaxLength(100);
             e.Property(x => x.Data).IsRequired();
             e.HasIndex(x => x.PostId);
             // Deleting a post (by its author, a moderator, or with its group) deletes its photos.
@@ -205,6 +207,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
             e.HasKey(x => x.MessageId);   // one photo per message
             e.Property(x => x.MessageId).ValueGeneratedNever();
             e.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            e.Property(x => x.BlobName).HasMaxLength(100);
             e.HasOne(x => x.Message).WithMany().HasForeignKey(x => x.MessageId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

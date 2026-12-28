@@ -25,9 +25,9 @@ public record ProfileUpdate(
 
 public class ProfileApiClient(HttpClient http)
 {
-    public string AvatarUrl(Guid userId, long? version = null)
+    public string AvatarUrl(Guid userId, long? version, string mediaToken)
         => new Uri(http.BaseAddress!,
-            $"api/users/{userId}/avatar" + (version is null ? "" : $"?v={version}")).ToString();
+            $"api/users/{userId}/avatar?t={mediaToken}" + (version is null ? "" : $"&v={version}")).ToString();
 
     public Task<ProfileDto?> GetAsync(Guid? userId = null, CancellationToken cancellationToken = default)
         => http.GetFromJsonOrDefaultAsync<ProfileDto>(

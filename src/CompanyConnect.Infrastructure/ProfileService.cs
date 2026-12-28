@@ -1,3 +1,4 @@
+using CompanyConnect.Application.Media;
 using CompanyConnect.Application.Posts;
 using CompanyConnect.Application.Profiles;
 using CompanyConnect.Domain.Entities;
@@ -9,7 +10,8 @@ namespace CompanyConnect.Infrastructure;
 public sealed class ProfileReader(
     UserManager<ApplicationUser> users,
     AppDbContext db,
-    ICurrentUser currentUser) : IProfileReader
+    ICurrentUser currentUser,
+    IPhotoStore photos) : IProfileReader
 {
     private const int MaxAvatarBytes = 2 * 1024 * 1024;
 
@@ -70,7 +72,8 @@ public sealed class ProfileReader(
     {
         var avatar = await db.UserAvatars.AsNoTracking()
             .FirstOrDefaultAsync(a => a.UserId == userId, ct);
-        return avatar is null ? null : new AvatarFile(avatar.Data, avatar.ContentType, avatar.UpdatedAt);
+        var data = avatar is null ? null : await photos.LoadAsync(avatar.Data, avatar.BlobName, ct);
+        return data is null ? null : new AvatarFile(data, avatar!.ContentType, avatar.UpdatedAt);
     }
 
     public async Task<ProfileDto> SetAvatarAsync(byte[] data, CancellationToken ct = default)
@@ -89,6 +92,7 @@ public sealed class ProfileReader(
         if (!exists)
             throw new KeyNotFoundException("Profile not found.");
 
+        var stored = await photos.SaveAsync(data, contentType, ct);
         var avatar = await db.UserAvatars.FirstOrDefaultAsync(a => a.UserId == userId, ct);
         if (avatar is null)
         {
@@ -96,7 +100,8 @@ public sealed class ProfileReader(
             db.UserAvatars.Add(avatar);
         }
         avatar.ContentType = contentType;
-        avatar.Data = data;
+        avatar.Data = stored.Data;
+        avatar.BlobName = stored.BlobName;
         avatar.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
 

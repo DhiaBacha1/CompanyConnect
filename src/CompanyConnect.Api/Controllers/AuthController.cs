@@ -1,3 +1,4 @@
+using CompanyConnect.Application.Media;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -14,7 +15,7 @@ namespace CompanyConnect.Api.Controllers;
 
 public record RegisterRequest(string Email, string Password, string DisplayName);
 public record LoginRequest(string Email, string Password);
-public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName, bool IsAdmin);
+public record AuthResponse(string Token, DateTime ExpiresAt, Guid UserId, string DisplayName, bool IsAdmin, string MediaToken);
 
 [ApiController]
 [Route("api/auth")]
@@ -23,6 +24,7 @@ public class AuthController(
     AppDbContext db,
     IConfiguration configuration,
     LoginThrottle throttle,
+    MediaLinks links,
     ILogger<AuthController> logger) : ControllerBase
 {
     [AllowAnonymous]
@@ -129,6 +131,7 @@ public class AuthController(
             expiresAt,
             user.Id,
             user.DisplayName,
-            roles.Contains(AppRoles.Admin));
+            roles.Contains(AppRoles.Admin),
+            links.ForAvatars(user.Id, expiresAt));
     }
 }

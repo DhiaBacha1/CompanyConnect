@@ -8,6 +8,7 @@ public class PostImage
     public Post? Post { get; set; }
     public string ContentType { get; set; } = "";
     public byte[] Data { get; set; } = [];
+    public string? BlobName { get; set; }   // set when the photo is in Azure Blob Storage: Data is then empty
     public int SortOrder { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

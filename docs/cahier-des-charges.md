@@ -194,6 +194,7 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 - La clé JWT ne doit jamais être stockée dans le dépôt ; utiliser User Secrets en développement, des variables d’environnement ou Azure Key Vault en production.
 - Les données doivent être validées côté API.
 - Les accès aux groupes privés doivent être contrôlés à chaque requête.
+- Les photos ne doivent s’ouvrir qu’avec une adresse signée et temporaire, donnée aux seules personnes autorisées.
 
 ### 6.2 Performance
 

@@ -7,6 +7,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.30.2" />
+    <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     <!-- Brought in by SqlClient; pinned to a version without the known vulnerability. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />

@@ -11,12 +11,13 @@ public record PostExtrasDto(
     Guid PostId,
     List<ReactionCountDto> Reactions,
     string? MyReaction,
-    List<Guid> ImageIds,
+    List<PostImageLink> Images,
     List<MentionDto>? Mentions = null,
     List<CommentMentionDto>? CommentMentions = null,
     PollDto? Poll = null,
     bool Saved = false); 
 public record ReactionResultDto(Guid PostId, List<ReactionCountDto> Reactions, string? MyReaction);
+public record PostImageLink(Guid Id, string Token);
 public record ImageUpload(string FileName, string ContentType, byte[] Data);
 public record MentionDto(Guid UserId, string Label);
 public record CommentMentionDto(Guid CommentId, Guid UserId, string Label);
@@ -111,9 +112,9 @@ public class PostsApiClient(HttpClient http)
         return await response.Content.ReadFromJsonOrDefaultAsync<ReactionSummaryDto>();
     }
 
-    // Used in <img src>: the API serves photos without a login (the id is a random GUID).
-    public string ImageUrl(Guid imageId)
-        => new Uri(http.BaseAddress!, $"api/post-images/{imageId}").ToString();
+    // Used in <img src>: the token replaces the login, for this photo and a few hours.
+    public string ImageUrl(PostImageLink image)
+        => new Uri(http.BaseAddress!, $"api/post-images/{image.Id}?t={image.Token}").ToString();
 
     // Reactions + photos of a whole page of posts, in one call.
     public async Task<Dictionary<Guid, PostExtrasDto>> GetExtrasAsync(IEnumerable<Guid> postIds)

@@ -1,11 +1,12 @@
 ﻿@inject ProfileApiClient Profiles
+@inject AuthTokenStore TokenStore
 
 <span class="avatar @Class">
     @(string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant())
-    @if (UserId != Guid.Empty)
+    @if (UserId != Guid.Empty && TokenStore.MediaToken is { } token)
     {
         <img @key="@($"{UserId}-{Version}")" class="avatar-img" alt=""
-             src="@Profiles.AvatarUrl(UserId, Version)" loading="lazy"
+             src="@Profiles.AvatarUrl(UserId, Version, token)" loading="lazy"
              onerror="this.style.display='none'" />
     }
 </span>
