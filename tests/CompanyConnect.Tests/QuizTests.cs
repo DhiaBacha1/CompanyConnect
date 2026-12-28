@@ -193,11 +193,4 @@ public sealed class QuizTests : IDisposable
         public Guid UserId => user.Id;
         public string DisplayName => user.DisplayName;
     }
-
-    // SQLite cannot compare DateTimeOffset values, which the filter on deactivated accounts does.
-    private sealed class SqliteAppDbContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
-    {
-        protected override void ConfigureConventions(ModelConfigurationBuilder builder)
-            => builder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
-    }
 }

@@ -107,11 +107,4 @@ public sealed class SearchTests : IDisposable
         public Guid UserId => user.Id;
         public string DisplayName => user.DisplayName;
     }
-
-    // SQLite cannot compare DateTimeOffset values, which the directory does for deactivated accounts.
-    private sealed class SqliteAppDbContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
-    {
-        protected override void ConfigureConventions(ModelConfigurationBuilder builder)
-            => builder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToBinaryConverter>();
-    }
 }
