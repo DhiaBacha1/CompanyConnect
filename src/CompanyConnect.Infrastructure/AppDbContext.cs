@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
 {
     public DbSet<GroupDeparture> GroupDepartures => Set<GroupDeparture>();
     public DbSet<PostImage> PostImages => Set<PostImage>();
+    public DbSet<PostDocument> PostDocuments => Set<PostDocument>();
     public DbSet<User> DomainUsers => Set<User>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
     public DbSet<Post> Posts => Set<Post>();
@@ -135,6 +136,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbCo
                 .IsUnique()
                 .HasFilter("[Status] = 0");
             e.HasIndex(x => new { x.InvitedUserId, x.Status });
+        });
+
+        b.Entity<PostDocument>(e =>
+        {
+            e.Property(x => x.FileName).HasMaxLength(150).IsRequired();
+            e.Property(x => x.ContentType).HasMaxLength(100).IsRequired();
+            e.Property(x => x.BlobName).HasMaxLength(100);
+            e.HasOne(x => x.Post).WithMany().HasForeignKey(x => x.PostId).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<PostImage>(e =>

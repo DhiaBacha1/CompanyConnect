@@ -63,11 +63,13 @@ public sealed class BlobPhotoStore(BlobContainerClient container, ILogger<BlobPh
 
     // Deleting a post, a group or a message removes the row at once: the photo can no longer be opened.
     // This erases the file itself, whatever the way its row disappeared.
+    // EVERY table with a BlobName must be listed here, or its files would be erased.
     public async Task<int> DeleteOrphansAsync(AppDbContext db, TimeSpan minimumAge, CancellationToken ct = default)
     {
         await EnsureContainerAsync(ct);
         // A container shared by mistake with another database would look full of orphans.
         if (!await db.PostImages.AnyAsync(i => i.BlobName != null, ct)
+            && !await db.PostDocuments.AnyAsync(d => d.BlobName != null, ct)
             && !await db.ChatImages.AnyAsync(i => i.BlobName != null, ct)
             && !await db.UserAvatars.AnyAsync(a => a.BlobName != null, ct))
             return 0;
@@ -90,6 +92,7 @@ public sealed class BlobPhotoStore(BlobContainerClient container, ILogger<BlobPh
     {
         if (names.Count == 0) return 0;
         var used = (await db.PostImages.Where(i => names.Contains(i.BlobName!)).Select(i => i.BlobName)
+                .Concat(db.PostDocuments.Where(d => names.Contains(d.BlobName!)).Select(d => d.BlobName))
                 .Concat(db.ChatImages.Where(i => names.Contains(i.BlobName!)).Select(i => i.BlobName))
                 .Concat(db.UserAvatars.Where(a => names.Contains(a.BlobName!)).Select(a => a.BlobName))
                 .ToListAsync(ct))

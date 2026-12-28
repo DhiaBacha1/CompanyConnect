@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using CompanyConnect.Application.Moderation;
 using CompanyConnect.Application.Engagement;
+using CompanyConnect.Application.Media;
 
 namespace CompanyConnect.Api.Controllers;
 
@@ -117,13 +118,14 @@ public class PostsController(
             return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
         }
     }
-    // One request creates a post (in the feed, or in a group) together with its photos.
+    // One request creates a post (in the feed, or in a group) together with its photos and documents.
     [HttpPost("compose")]
-    [RequestSizeLimit(26_214_400)]   // 25 MB: up to 4 photos of 5 MB, plus the text
+    [RequestSizeLimit(27_262_976)]   // 26 MB: 25 MB of photos and documents, plus the text
     public async Task<ActionResult<PostDto>> Compose(
         [FromForm] string? content,
         [FromForm] Guid? groupId,
         [FromForm(Name = "files")] List<IFormFile>? files,
+        [FromForm(Name = "documents")] List<IFormFile>? attachments,
         [FromForm] List<string>? pollOptions,
         [FromForm] int? pollDays,
         CancellationToken ct)
@@ -132,21 +134,20 @@ public class PostsController(
         {
             var uploads = new List<UploadedImage>();
             foreach (var file in files ?? [])
-            {
-                using var buffer = new MemoryStream();
-                await file.CopyToAsync(buffer, ct);
-                uploads.Add(new UploadedImage(buffer.ToArray(), file.FileName));
-            }
+                uploads.Add(new UploadedImage(await ReadAsync(file, ct), file.FileName));
+            var documents = new List<UploadedDocument>();
+            foreach (var file in attachments ?? [])
+                documents.Add(new UploadedDocument(await ReadAsync(file, ct), file.FileName));
 
-            // Check the photos and the poll BEFORE creating the post.
-            extras.ValidateImages(uploads);
+            // Check everything and store the files BEFORE creating the post.
             var poll = PollRules.Parse(pollOptions, pollDays);
+            var media = await extras.StoreAsync(uploads, documents, ct);
 
             var dto = groupId is null
                 ? await create.HandleAsync(new CreatePostCommand(content ?? ""), ct)
                 : await createGroupPost.HandleAsync(new CreateGroupPostCommand(groupId.Value, content ?? ""), ct);
 
-            await extras.AddImagesAsync(dto.Id, uploads, ct);
+            await extras.AttachAsync(dto.Id, media, ct);
             if (poll is not null)
                 await tools.AddPollAsync(dto.Id, poll, ct);
             try
@@ -167,5 +168,12 @@ public class PostsController(
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
         }
+    }
+
+    private static async Task<byte[]> ReadAsync(IFormFile file, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        return buffer.ToArray();
     }
 }

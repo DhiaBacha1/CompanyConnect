@@ -36,6 +36,23 @@ public class PostExtrasController(IPostExtrasService extras, MediaLinks links) :
         }
     }
 
+    [HttpPost("api/post-documents/{documentId:guid}/link")]
+    public Task<IActionResult> DocumentLink(Guid documentId, CancellationToken ct)
+        => this.RunAsync(async () => Ok(new { token = await extras.GetDocumentTokenAsync(documentId, ct) }));
+
+    // Always a download, never shown inside the site: a document is not trusted content.
+    [AllowAnonymous]
+    [HttpGet("api/post-documents/{documentId:guid}")]
+    public async Task<IActionResult> Document(Guid documentId, [FromQuery] string? t, CancellationToken ct)
+    {
+        if (!links.IsValidForDocument(documentId, t) || await extras.GetDocumentAsync(documentId, ct) is not { } file)
+            return NotFound();
+
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(file.Data, file.ContentType, file.FileName);
+    }
+
     // Anonymous on purpose: an <img src="..."> tag cannot send the Bearer header.
     // The address is signed and temporary, and only given to people who can see the post.
     [AllowAnonymous]

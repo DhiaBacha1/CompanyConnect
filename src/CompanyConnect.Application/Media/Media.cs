@@ -36,6 +36,12 @@ public sealed class MediaLinks(string secret, TimeProvider clock)
 
     public bool IsValidForPostImage(Guid imageId, string? token) => IsValid("post-image", imageId, token);
 
+    // Given when somebody clicks on a document, just long enough to start the download.
+    public string ForDocument(Guid documentId)
+        => Sign("post-document", documentId, clock.GetUtcNow().AddMinutes(2));
+
+    public bool IsValidForDocument(Guid documentId, string? token) => IsValid("post-document", documentId, token);
+
     // Opens every profile picture, for one signed-in person, as long as their session lasts.
     public string ForAvatars(Guid viewerId, DateTimeOffset expiresAt)
         => $"{viewerId:N}.{Sign("avatars", viewerId, expiresAt)}";

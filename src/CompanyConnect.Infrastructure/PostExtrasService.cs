@@ -52,6 +52,12 @@ public sealed class PostExtrasService(
             .Select(i => new { i.PostId, i.Id })
             .ToListAsync(ct);
 
+        var documents = await db.PostDocuments.AsNoTracking()
+            .Where(d => ids.Contains(d.PostId))
+            .OrderBy(d => d.SortOrder)
+            .Select(d => new { d.PostId, d.Id, d.FileName, d.Size })   // never the bytes
+            .ToListAsync(ct);
+
         var postMentions = await db.PostMentions.AsNoTracking()
             .Where(m => ids.Contains(m.PostId))
             .Select(m => new { m.PostId, m.MentionedUserId, m.Label })
@@ -83,7 +89,9 @@ public sealed class PostExtrasService(
             commentMentions.Where(m => m.PostId == id)
                 .Select(m => new CommentMentionDto(m.CommentId, m.MentionedUserId, m.Label)).ToList(),
             polls.GetValueOrDefault(id),
-            saved.Contains(id))).ToList();
+            saved.Contains(id),
+            documents.Where(d => d.PostId == id)
+                .Select(d => new PostDocumentDto(d.Id, d.FileName, d.Size)).ToList())).ToList();
     }
 
     // =====================================================================
@@ -127,11 +135,10 @@ public sealed class PostExtrasService(
     }
 
     // =====================================================================
-    //  Photos
+    //  Photos and documents
     // =====================================================================
 
-    // Called BEFORE the post is created, so a bad photo never leaves a half-created post.
-    public void ValidateImages(IReadOnlyList<UploadedImage> images)
+    private static void ValidateImages(IReadOnlyList<UploadedImage> images)
     {
         if (images.Count > MaxImages)
             throw new ArgumentException($"A post can have at most {MaxImages} photos.");
@@ -147,28 +154,73 @@ public sealed class PostExtrasService(
         }
     }
 
-    public async Task AddImagesAsync(Guid postId, IReadOnlyList<UploadedImage> images, CancellationToken ct = default)
+    // Files stored for a post that is then refused are erased later, by the cleanup of the storage.
+    public async Task<PostMedia> StoreAsync(IReadOnlyList<UploadedImage> images,
+        IReadOnlyList<UploadedDocument> documents, CancellationToken ct = default)
     {
-        if (images.Count == 0)
-            return;
         ValidateImages(images);
+        DocumentRules.Validate(documents);
+        if (images.Sum(i => (long)i.Data.Length) + documents.Sum(d => (long)d.Data.Length) > DocumentRules.MaxTotalBytes)
+            throw new ArgumentException("The photos and documents of a post cannot exceed 25 MB together.");
 
-        var order = 0;
+        var storedImages = new List<StoredFile>();
         foreach (var image in images)
-        {
             // Never trust the client's Content-Type: use the real file signature.
-            var contentType = DetectImageType(image.Data)!;
-            var stored = await photos.SaveAsync(image.Data, contentType, ct);
-            db.PostImages.Add(new PostImage
-            {
-                PostId = postId,
-                ContentType = contentType,
-                Data = stored.Data,
-                BlobName = stored.BlobName,
-                SortOrder = order++
-            });
+            storedImages.Add(await StoreAsync(image.Data, "", DetectImageType(image.Data)!, ct));
+
+        var storedDocuments = new List<StoredFile>();
+        foreach (var document in documents)
+        {
+            var name = DocumentRules.CleanName(document.FileName);
+            storedDocuments.Add(await StoreAsync(document.Data, name, DocumentRules.ContentTypeOf(name), ct));
         }
+        return new PostMedia(storedImages, storedDocuments);
+    }
+
+    private async Task<StoredFile> StoreAsync(byte[] data, string name, string contentType, CancellationToken ct)
+        => new(await photos.SaveAsync(data, contentType, ct), name, contentType, data.Length);
+
+    public async Task AttachAsync(Guid postId, PostMedia media, CancellationToken ct = default)
+    {
+        if (media.Images.Count + media.Documents.Count == 0)
+            return;
+
+        db.PostImages.AddRange(media.Images.Select((file, order) => new PostImage
+        {
+            PostId = postId,
+            ContentType = file.ContentType,
+            Data = file.Stored.Data,
+            BlobName = file.Stored.BlobName,
+            SortOrder = order
+        }));
+        db.PostDocuments.AddRange(media.Documents.Select((file, order) => new PostDocument
+        {
+            PostId = postId,
+            FileName = file.FileName,
+            ContentType = file.ContentType,
+            Size = file.Size,
+            Data = file.Stored.Data,
+            BlobName = file.Stored.BlobName,
+            SortOrder = order
+        }));
         await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<string> GetDocumentTokenAsync(Guid documentId, CancellationToken ct = default)
+    {
+        var visible = db.VisiblePosts(currentUser.UserId);
+        if (!await db.PostDocuments.AnyAsync(d => d.Id == documentId && visible.Any(p => p.Id == d.PostId), ct))
+            throw new KeyNotFoundException("Document not found.");
+        return links.ForDocument(documentId);
+    }
+
+    // The caller has checked the signature of the address. A post hidden meanwhile is refused all the same.
+    public async Task<PostDocumentFile?> GetDocumentAsync(Guid documentId, CancellationToken ct = default)
+    {
+        var document = await db.PostDocuments.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == documentId && !d.Post!.IsHidden, ct);
+        var data = document is null ? null : await photos.LoadAsync(document.Data, document.BlobName, ct);
+        return data is null ? null : new PostDocumentFile(data, document!.ContentType, document.FileName);
     }
 
     public async Task<PostImageFile?> GetImageAsync(Guid imageId, CancellationToken ct = default)

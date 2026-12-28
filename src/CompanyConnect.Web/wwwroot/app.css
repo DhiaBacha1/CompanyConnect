@@ -549,6 +549,80 @@ button.nav-link {
             aspect-ratio: 2 / 1;
         }
 
+/* ---- Documents (composer and posts) ---- */
+.post-documents {
+    display: grid;
+    gap: 6px;
+    margin: 8px 0 12px;
+}
+
+.document-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid var(--cc-border);
+    border-radius: 12px;
+    background: var(--cc-background);
+    color: var(--cc-text);
+    text-align: left;
+    transition: border-color .2s ease, background-color .2s ease;
+}
+
+.document-picker .document-row {
+    margin-top: 8px;
+}
+
+button.document-row:hover {
+    border-color: var(--cc-border-strong);
+    background: var(--cc-soft);
+}
+
+.document-type {
+    flex: none;
+    min-width: 46px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    background: #5d5f7a;
+    color: #fff;
+    font-size: .68rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.document-type-pdf { background: #c62828; }
+.document-type-docx { background: #1f5fbf; }
+.document-type-xlsx, .document-type-csv { background: #187a36; }
+.document-type-pptx { background: #b8461b; }
+
+.document-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.document-size {
+    flex: none;
+    color: var(--cc-muted);
+    font-size: .82rem;
+}
+
+.document-arrow {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-left: auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
 /* ---- Photo picker (composer) ---- */
 .picker-previews {
     display: flex;

@@ -109,7 +109,7 @@ public sealed class MediaTests : IDisposable
         var store = new MemoryPhotoStore();
         PostExtrasService Extras(User user) => new(db, new CurrentUser(user), new NoNotifications(), store, links);
 
-        await Extras(ann).AddImagesAsync(post.Id, [new UploadedImage(Png, "a.png")]);
+        await Extras(ann).AttachAsync(post.Id, await Extras(ann).StoreAsync([new UploadedImage(Png, "a.png")], []));
 
         var saved = await db.PostImages.AsNoTracking().SingleAsync(i => i.Id != old.Id);
         Assert.Empty(saved.Data);
