@@ -1,0 +1,54 @@
+@inject PostsApiClient Api
+@inject IJSRuntime JS
+
+@if (Documents.Count > 0)
+{
+    <div class="post-documents">
+        @foreach (var document in Documents)
+        {
+            <button type="button" class="document-row" @key="document.Id" disabled="@(busy == document.Id)"
+                    title="@($"Download {document.FileName}")" @onclick="() => DownloadAsync(document.Id)">
+                <DocumentLabel FileName="@document.FileName" Size="document.Size" />
+                <svg class="document-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" /></svg>
+            </button>
+        }
+        @if (error is not null)
+        {
+            <div class="text-danger small" role="alert">@error</div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<PostDocumentDto> Documents { get; set; } = [];
+
+    private Guid? busy;
+    private string? error;
+
+    // The API checks at this moment that the user can still see the post, then gives an address valid for two minutes.
+    private async Task DownloadAsync(Guid id)
+    {
+        if (busy is not null) return;
+        busy = id;
+        error = null;
+        try
+        {
+            var address = await Api.GetDocumentAddressAsync(id);
+            if (address is null)
+                error = "This document is no longer available.";
+            else
+                await JS.InvokeVoidAsync("connectUi.download", address);
+        }
+        catch (HttpRequestException)
+        {
+            error = "Could not download the document. Please try again.";
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException)
+        {
+        }
+        finally
+        {
+            busy = null;
+        }
+    }
+}

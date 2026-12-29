@@ -41,6 +41,12 @@ Ce guide décrit une installation simple : deux App Service (API et interface) e
 - **Un conteneur par environnement.** Chaque heure, l'API y efface les fichiers de plus d'une heure qu'aucune ligne de sa base n'utilise. Un conteneur partagé entre test et production perdrait des photos.
 - Après la restauration d'une ancienne sauvegarde de la base, les photos effacées entre-temps manquent. Activer la suppression réversible (soft delete) des blobs pour pouvoir les récupérer.
 
+## Documents
+
+- Les documents des publications suivent les mêmes règles de stockage que les photos, dans le même conteneur.
+- Chaque téléchargement vérifie que la personne voit encore la publication, puis ouvre un lien valable 2 minutes.
+- L'API vérifie le format des fichiers, **pas la présence de virus**. Activer Microsoft Defender for Storage (analyse des programmes malveillants) sur le compte de stockage, et décider de la suite à donner à une alerte.
+
 ## Contrôles de santé
 
 - `/health/live` (API et Web) : l'application répond.

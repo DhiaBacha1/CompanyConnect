@@ -85,6 +85,7 @@ Mettre à disposition un réseau social professionnel permettant aux collaborate
 | POST-10 | Mentionner un utilisateur avec @. | Moyenne | Implémenté |
 | POST-11 | Utiliser des hashtags et consulter les publications d’un hashtag. | Moyenne | Implémenté |
 | POST-12 | Signaler un contenu. | Moyenne | Implémenté |
+| POST-13 | Joindre jusqu’à 3 documents de 10 Mo (PDF, Word, Excel, PowerPoint, TXT, CSV), 25 Mo au total avec les images. | Moyenne | Implémenté |
 
 ### 4.4 Groupes
 
@@ -254,7 +255,7 @@ Les principales données fonctionnelles sont :
 - membre de groupe ;
 - invitation de groupe ;
 - départ de groupe ;
-- image de publication et photo de profil ;
+- image et document de publication, photo de profil ;
 - mention et hashtag ;
 - signalement ;
 - événement et réponse des participants ;

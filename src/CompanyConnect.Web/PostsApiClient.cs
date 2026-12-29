@@ -15,9 +15,11 @@ public record PostExtrasDto(
     List<MentionDto>? Mentions = null,
     List<CommentMentionDto>? CommentMentions = null,
     PollDto? Poll = null,
-    bool Saved = false); 
+    bool Saved = false,
+    List<PostDocumentDto>? Documents = null); 
 public record ReactionResultDto(Guid PostId, List<ReactionCountDto> Reactions, string? MyReaction);
 public record PostImageLink(Guid Id, string Token);
+public record PostDocumentDto(Guid Id, string FileName, long Size);
 public record ImageUpload(string FileName, string ContentType, byte[] Data);
 public record MentionDto(Guid UserId, string Label);
 public record CommentMentionDto(Guid CommentId, Guid UserId, string Label);
@@ -116,6 +118,18 @@ public class PostsApiClient(HttpClient http)
     public string ImageUrl(PostImageLink image)
         => new Uri(http.BaseAddress!, $"api/post-images/{image.Id}?t={image.Token}").ToString();
 
+    private record DocumentLink(string Token);
+
+    // Null when the user can no longer see the post.
+    public async Task<string?> GetDocumentAddressAsync(Guid documentId)
+    {
+        var response = await http.PostAsync($"api/post-documents/{documentId}/link", null);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return null;
+        response.EnsureSuccessStatusCode();
+        var link = await response.Content.ReadFromJsonOrDefaultAsync<DocumentLink>();
+        return link is null ? null : new Uri(http.BaseAddress!, $"api/post-documents/{documentId}?t={link.Token}").ToString();
+    }
+
     // Reactions + photos of a whole page of posts, in one call.
     public async Task<Dictionary<Guid, PostExtrasDto>> GetExtrasAsync(IEnumerable<Guid> postIds)
     {
@@ -192,10 +206,10 @@ public class PostsApiClient(HttpClient http)
         return (null, body?.Error ?? "Could not update the reaction.");
     }
 
-    // Creates a post (in the feed, or in a group when groupId is set) with its photos.
+    // Creates a post (in the feed, or in a group when groupId is set) with its photos and documents.
     // Returns null on success, or an error message.
     public async Task<string?> ComposeAsync(string content, Guid? groupId, IReadOnlyList<ImageUpload> images,
-        IReadOnlyList<string>? pollOptions = null, int pollDays = 7)
+        IReadOnlyList<string>? pollOptions = null, int pollDays = 7, IReadOnlyList<ImageUpload>? documents = null)
     {
         using var form = new MultipartFormDataContent();
         form.Add(new StringContent(content ?? ""), "content");
@@ -210,11 +224,16 @@ public class PostsApiClient(HttpClient http)
         }
 
         foreach (var image in images)
+            AddFile("files", image);
+        foreach (var document in documents ?? [])
+            AddFile("documents", document);
+
+        void AddFile(string field, ImageUpload file)
         {
-            var part = new ByteArrayContent(image.Data);
-            part.Headers.ContentType = new MediaTypeHeaderValue(
-                string.IsNullOrWhiteSpace(image.ContentType) ? "application/octet-stream" : image.ContentType);
-            form.Add(part, "files", image.FileName);
+            // The API looks at the content itself to know the type.
+            var part = new ByteArrayContent(file.Data);
+            part.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            form.Add(part, field, file.FileName);
         }
 
         var response = await http.PostAsync("api/posts/compose", form);
