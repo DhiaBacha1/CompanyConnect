@@ -1,0 +1,99 @@
+<div class="document-picker mt-2">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <label class="btn btn-soft btn-sm mb-0 @(CanAdd ? "" : "picker-disabled")">
+            📎 @(reading ? "Reading..." : "Add documents")
+            <InputFile @key="inputKey" OnChange="OnFilesAsync" class="visually-hidden" multiple
+                       accept="@string.Join(',', Extensions)" disabled="@(!CanAdd)" />
+        </label>
+        <span class="text-muted small">Up to @MaxDocuments files, 10 MB each: PDF, Word, Excel, PowerPoint, TXT, CSV</span>
+    </div>
+
+    @if (message is not null)
+    {
+        <div class="text-danger small mt-1" role="alert">@message</div>
+    }
+
+    @foreach (var document in documents)
+    {
+        <div class="document-row" @key="document">
+            <DocumentLabel FileName="@document.FileName" Size="document.Data.Length" />
+            <button type="button" class="link-action link-danger ms-auto" aria-label="@($"Remove {document.FileName}")" @onclick="() => Remove(document)">Remove</button>
+        </div>
+    }
+</div>
+
+@code {
+    public const int MaxDocuments = 3;
+    private const long MaxBytes = 10 * 1024 * 1024;
+    private static readonly string[] Extensions = [".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".csv"];
+
+    private readonly List<ImageUpload> documents = [];
+    private int inputKey;
+    private bool reading;
+    private string? message;
+
+    private bool CanAdd => !reading && documents.Count < MaxDocuments;
+
+    // The page reads these when the user clicks Publish...
+    public IReadOnlyList<ImageUpload> Documents => documents.ToList();
+
+    // ...and calls this once the post is published.
+    public void Clear()
+    {
+        documents.Clear();
+        message = null;
+        StateHasChanged();
+    }
+
+    private void Remove(ImageUpload document)
+    {
+        documents.Remove(document);
+        message = null;
+    }
+
+    private async Task OnFilesAsync(InputFileChangeEventArgs e)
+    {
+        message = null;
+        reading = true;
+        try
+        {
+            var room = MaxDocuments - documents.Count;
+            if (e.FileCount > 20)
+            {
+                message = $"A post can have at most {MaxDocuments} documents.";
+                return;
+            }
+            var selected = e.GetMultipleFiles(20);
+            if (selected.Count > room)
+                message = $"A post can have at most {MaxDocuments} documents: the extra ones were ignored.";
+
+            foreach (var file in selected.Take(room))
+            {
+                if (!Extensions.Contains(Path.GetExtension(file.Name), StringComparer.OrdinalIgnoreCase))
+                {
+                    message = $"“{file.Name}” is not a supported document.";
+                    continue;
+                }
+                if (file.Size > MaxBytes)
+                {
+                    message = $"“{file.Name}” is larger than 10 MB.";
+                    continue;
+                }
+
+                using var buffer = new MemoryStream();
+                await using (var stream = file.OpenReadStream(MaxBytes))
+                    await stream.CopyToAsync(buffer);
+                documents.Add(new ImageUpload(file.Name, file.ContentType, buffer.ToArray()));
+            }
+        }
+        catch (IOException)
+        {
+            message = "Could not read one of the documents.";
+        }
+        finally
+        {
+            reading = false;
+            inputKey++;   // lets the user pick the same file again later
+        }
+    }
+}

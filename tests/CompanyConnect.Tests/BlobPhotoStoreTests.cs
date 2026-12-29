@@ -45,10 +45,28 @@ public sealed class BlobPhotoStoreTests
         db.UserAvatars.Add(new UserAvatar { UserId = ann.Id, ContentType = "image/png", BlobName = avatar.BlobName });
         await db.SaveChangesAsync();
 
+        // One file in each other table: the cleanup must know them all.
+        var used = new List<string>();
+        async Task<string> FileAsync()
+        {
+            used.Add((await store.SaveAsync([1], "image/png")).BlobName!);
+            return used[^1];
+        }
+        var post = new Post { AuthorId = ann.Id, Content = "Files" };
+        var talk = new Conversation { DirectKey = "a:b" };
+        var message = new ChatMessage { ConversationId = talk.Id, SenderId = ann.Id };
+        db.AddRange(post, talk, message);
+        db.PostImages.Add(new PostImage { PostId = post.Id, ContentType = "image/png", BlobName = await FileAsync() });
+        db.PostDocuments.Add(new PostDocument { PostId = post.Id, FileName = "a.pdf", ContentType = "application/pdf", BlobName = await FileAsync() });
+        db.ChatImages.Add(new ChatImage { MessageId = message.Id, ContentType = "image/png", BlobName = await FileAsync() });
+        await db.SaveChangesAsync();
+
         Assert.Equal(0, await store.DeleteOrphansAsync(db, TimeSpan.FromHours(1)));
         Assert.Equal(1, await store.DeleteOrphansAsync(db, anyAge));
         Assert.Null(await store.LoadAsync([], orphan.BlobName));
         Assert.NotNull(await store.LoadAsync([], avatar.BlobName));
+        foreach (var name in used)
+            Assert.NotNull(await store.LoadAsync([], name));
         await container.DeleteAsync();
     }
 }

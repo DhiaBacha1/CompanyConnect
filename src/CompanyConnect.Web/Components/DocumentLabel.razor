@@ -1,0 +1,14 @@
+<span class="document-type document-type-@Type" aria-hidden="true">@Type.ToUpperInvariant()</span>
+<span class="document-name">@FileName</span>
+<span class="document-size">@Readable</span>
+
+@code {
+    [Parameter, EditorRequired] public string FileName { get; set; } = "";
+    [Parameter] public long Size { get; set; }
+
+    private string Type => Path.GetExtension(FileName).TrimStart('.').ToLowerInvariant();
+
+    private string Readable => Size >= 1024 * 1024
+        ? $"{Size / (1024.0 * 1024):0.0} MB"
+        : $"{Math.Max(1, Size / 1024)} KB";
+}

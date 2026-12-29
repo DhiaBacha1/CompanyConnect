@@ -1,6 +1,7 @@
 // Opens the real site (Web + API + SQL Server), registers, publishes, then searches.
 import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const base = process.env.BASE_URL ?? 'http://localhost:5284';
 const browser = await chromium.launch({ channel: 'chrome' });
@@ -47,7 +48,7 @@ try {
     const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
     const dot = { name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') };
     await page.locator('.composer textarea').fill('Look at this photo');
-    await page.locator('.composer input[type=file]').setInputFiles(dot);
+    await page.locator('.composer .image-picker input[type=file]').setInputFiles(dot);
     await page.locator('.picker-item').waitFor();
     await page.getByRole('button', { name: 'Publish' }).click();
     const photo = page.locator('.post-card', { hasText: 'Look at this photo' }).locator('.post-images img');
@@ -56,6 +57,33 @@ try {
     assert.equal((await page.request.get(photoUrl.href)).status(), 200);
     photoUrl.search = '';
     assert.equal((await page.request.get(photoUrl.href)).status(), 404, 'a photo without its signature is refused');
+
+    // A document: refused when it is not what it says, then published, found by its name and downloaded.
+    const documents = page.locator('.composer .document-picker input[type=file]');
+    const pdf = text => ({ name: 'Expenses guide.pdf', mimeType: 'application/pdf', buffer: Buffer.from(text) });
+    await page.locator('.composer textarea').fill('Please read this');
+    await documents.setInputFiles(pdf('not a pdf'));
+    await page.locator('.composer .document-row', { hasText: 'Expenses guide.pdf' }).waitFor();
+    await page.getByRole('button', { name: 'Publish' }).click();
+    await page.locator('.composer').getByText('does not contain what its name says').waitFor();
+    assert.equal(await page.locator('.post-card', { hasText: 'Please read this' }).count(), 0);
+    await page.getByRole('button', { name: 'Remove Expenses guide.pdf' }).click();
+    await documents.setInputFiles(pdf('%PDF-1.7 the real one'));
+    await page.locator('.composer .document-row', { hasText: 'Expenses guide.pdf' }).waitFor();
+    await page.getByRole('button', { name: 'Publish' }).click();
+    const documentRow = page.locator('.post-card', { hasText: 'Please read this' }).locator('.document-row');
+    await documentRow.waitFor();
+    await page.screenshot({ path: 'documents.png' });
+    const [download] = await Promise.all([page.waitForEvent('download'), documentRow.click()]);
+    assert.equal(download.suggestedFilename(), 'Expenses guide.pdf');
+    assert.equal(readFileSync(await download.path(), 'utf8'), '%PDF-1.7 the real one');
+    const documentUrl = new URL(download.url());
+    documentUrl.search = '';
+    assert.equal((await page.request.get(documentUrl.href)).status(), 404, 'a document without its signature is refused');
+    const find = page.locator('.app-topbar').getByRole('searchbox');
+    await find.fill('expenses');
+    await find.press('Enter');
+    await page.locator('.search-section .post-card', { hasText: 'Please read this' }).waitFor();
 
     // The same goes for profile pictures.
     await page.goto(`${base}/profile`);

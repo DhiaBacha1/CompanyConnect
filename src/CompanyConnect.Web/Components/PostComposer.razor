@@ -33,6 +33,7 @@
 }
 
 <ImagePicker @ref="picker" />
+<DocumentPicker @ref="documentPicker" />
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
     @if (!pollOpen)
@@ -62,6 +63,7 @@
 
     private readonly string selectId = $"poll-days-{Guid.NewGuid():N}";
     private ImagePicker? picker;
+    private DocumentPicker? documentPicker;
     private List<PollOption> options = [new(), new()];
     private string text = "";
     private int days = 7;
@@ -85,15 +87,24 @@
             return;
         }
 
+        var images = picker?.Images ?? [];
+        var documents = documentPicker?.Documents ?? [];
+        if (images.Concat(documents).Sum(f => (long)f.Data.Length) > 25 * 1024 * 1024)
+        {
+            error = "The photos and documents of a post cannot exceed 25 MB together.";
+            return;
+        }
+
         publishing = true;
         error = null;
         try
         {
-            error = await Api.ComposeAsync(text, GroupId, picker?.Images ?? [], answers, days);
+            error = await Api.ComposeAsync(text, GroupId, images, answers, days, documents);
             if (error is null)
             {
                 text = "";
                 picker?.Clear();
+                documentPicker?.Clear();
                 ClosePoll();
                 await OnPublished.InvokeAsync();
             }

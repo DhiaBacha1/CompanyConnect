@@ -13,6 +13,7 @@
 
         <p class="post-content"><RichText Text="@Post.Content" Mentions="@(Extras?.Mentions ?? [])" /></p>
         <PostImages Images="@(Extras?.Images ?? [])" />
+        <PostDocuments Documents="@(Extras?.Documents ?? [])" />
 
         @if (Extras is { Reactions.Count: > 0 })
         {

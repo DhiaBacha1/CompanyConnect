@@ -26,6 +26,7 @@
             <PollView PostId="@Post.Id" Poll="extras.Poll" />
         }
         <PostImages Images="@(extras?.Images ?? [])" />
+        <PostDocuments Documents="@(extras?.Documents ?? [])" />
 
         <ContentActions TargetType="Post" TargetId="@Post.Id" AuthorId="@Post.AuthorId" Content="@Post.Content" OnChanged="() => OnChanged.InvokeAsync(Post.Id)" />
         @if (CanPin && Auth.IsAdmin && Post.GroupId is null)

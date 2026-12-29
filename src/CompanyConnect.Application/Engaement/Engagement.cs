@@ -1,4 +1,5 @@
-﻿namespace CompanyConnect.Application.Engagement;
+using CompanyConnect.Application.Media;
+namespace CompanyConnect.Application.Engagement;
 
 public static class ReactionTypes
 {
@@ -31,7 +32,8 @@ public record PostExtrasDto(
     IReadOnlyList<MentionDto>? Mentions = null,
     IReadOnlyList<CommentMentionDto>? CommentMentions = null,
     PollDto? Poll = null,
-    bool Saved = false);
+    bool Saved = false,
+    IReadOnlyList<PostDocumentDto>? Documents = null);
 
 // The token opens this photo for a few hours (see MediaLinks).
 public record PostImageLink(Guid Id, string Token);
@@ -44,7 +46,10 @@ public interface IPostExtrasService
 {
     Task<IReadOnlyList<PostExtrasDto>> GetExtrasAsync(IReadOnlyCollection<Guid> postIds, CancellationToken ct = default);
     Task<ReactionResultDto> SetReactionAsync(Guid postId, string type, CancellationToken ct = default);
-    void ValidateImages(IReadOnlyList<UploadedImage> images);
-    Task AddImagesAsync(Guid postId, IReadOnlyList<UploadedImage> images, CancellationToken ct = default);
+    // In two steps, so that a bad file or a storage failure never leaves a post without its files.
+    Task<PostMedia> StoreAsync(IReadOnlyList<UploadedImage> images, IReadOnlyList<UploadedDocument> documents, CancellationToken ct = default);
+    Task AttachAsync(Guid postId, PostMedia media, CancellationToken ct = default);
     Task<PostImageFile?> GetImageAsync(Guid imageId, CancellationToken ct = default);
+    Task<string> GetDocumentTokenAsync(Guid documentId, CancellationToken ct = default);
+    Task<PostDocumentFile?> GetDocumentAsync(Guid documentId, CancellationToken ct = default);
 }

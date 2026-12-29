@@ -51,6 +51,15 @@ window.connectUi = {
     restoreScroll(element) {
         if (element) element.scrollTop = element.scrollHeight - (element.fromEnd ?? 0);
     },
+    // The API answers with an attachment, so the page stays where it is.
+    download(address) {
+        const link = document.createElement("a");
+        link.href = address;
+        link.download = "";
+        document.body.append(link);
+        link.click();
+        link.remove();
+    },
     async showImage(image, stream) {
         const url = URL.createObjectURL(new Blob([await stream.arrayBuffer()]));
         try {

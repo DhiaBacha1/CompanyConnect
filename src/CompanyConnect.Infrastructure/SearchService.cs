@@ -77,13 +77,14 @@ public sealed class SearchService(
         return rows.Select(r => new TagCountDto(r.Tag, r.Count)).ToList();
     }
 
-    // A post matches when it contains every word, in any order.
+    // A post matches when it contains every word, in any order, in its text or in the names of its documents.
     private async Task<PagedResult<PostDto>> SearchPostsAsync(
         IReadOnlyList<string> words, int page, int pageSize, CancellationToken ct)
     {
         var query = db.VisiblePosts(currentUser.UserId).AsNoTracking();
         foreach (var word in words)
-            query = query.Where(p => p.Content.Contains(word));
+            query = query.Where(p => p.Content.Contains(word)
+                || db.PostDocuments.Any(d => d.PostId == p.Id && d.FileName.Contains(word)));
 
         var total = await query.CountAsync(ct);
         var items = await query
