@@ -37,7 +37,20 @@ async function assertFits() {
 }
 
 try {
+    // Before signing in, no part of the site is shown but the form.
+    await page.goto(base);
+    await page.waitForURL('**/login');
+    await page.getByRole('button', { name: 'Sign in' }).waitFor();
+    assert.equal(await page.locator('.app-topbar, .nav-panel').count(), 0, 'the sign-in page has no menu');
+    await page.screenshot({ path: 'login.png' });
+    await page.getByRole('link', { name: 'Create an account' }).click();
+    await page.waitForURL('**/register');
+    await page.getByRole('link', { name: 'Sign in' }).click();
+    await page.waitForURL('**/login');
+
     await register('Smoke Tester', 'smoke-admin@example.com');
+    await page.goto(`${base}/login`);
+    await page.waitForURL('**/feed');   // already signed in
 
     await page.getByRole('link', { name: 'Feed', exact: false }).first().click();
     await page.locator('.composer textarea').fill('Our travel budget is ready #budget2027');
