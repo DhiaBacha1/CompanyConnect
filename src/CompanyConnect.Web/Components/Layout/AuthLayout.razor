@@ -1,0 +1,30 @@
+@inherits LayoutComponentBase
+@inject AuthTokenStore AuthTokenStore
+@inject NavigationManager Navigation
+
+@* Signing in and signing up: the form alone, without the menu and the top bar. *@
+<main class="auth-page">
+    @if (AuthTokenStore.IsReady && !AuthTokenStore.IsAuthenticated)
+    {
+        @Body
+    }
+    else
+    {
+        <BrandMark Class="loading-mark" />
+    }
+</main>
+
+<ErrorBar />
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await AuthTokenStore.RestoreAsync();
+        await AuthTokenStore.ClearPersistentAsync();
+        if (AuthTokenStore.IsAuthenticated)
+            Navigation.NavigateTo("/feed");   // already signed in
+        else
+            StateHasChanged();
+    }
+}

@@ -1141,3 +1141,34 @@ h1:focus { outline: none; }   /* focused by the router for screen readers, not a
     *, *::before, *::after, ::picker(select) { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
     .confetti { display: none; }
 }
+
+/* ---- Sign-in and sign-up pages ---- */
+.auth-page { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px 16px; }
+.auth-page .auth-panel { width: 100%; margin: 0; }
+.auth-switch { margin: 18px 0 0; color: var(--cc-muted); text-align: center; }
+
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    color: #222;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    box-sizing: border-box;
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .reload {
+        color: #1746c4;
+    }
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        right: 0.75rem;
+        top: 0.5rem;
+    }

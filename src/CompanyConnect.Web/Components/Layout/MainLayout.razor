@@ -14,11 +14,13 @@
             await AuthTokenStore.RestoreAsync();
             await AuthTokenStore.ClearPersistentAsync();
             await InvokeAsync(StateHasChanged);
-            if (!AuthTokenStore.IsAuthenticated && !IsPublicPage())
-            {
-                Navigation.NavigateTo("/login");
-                return;
-            }
+        }
+        // At the start, or later when the session ends.
+        if (AuthTokenStore.IsReady && !AuthTokenStore.IsAuthenticated && !leaving)
+        {
+            leaving = true;
+            Navigation.NavigateTo("/login");
+            return;
         }
         if (!countersLoaded && AuthTokenStore.IsAuthenticated)
         {
@@ -29,18 +31,13 @@
 
     private async Task LogoutAsync()
     {
+        leaving = true;
         await AuthApi.LogoutAsync();
         // forceLoad starts a brand-new session: no leftover state, no leftover live connection.
         Navigation.NavigateTo("/login", forceLoad: true);
     }
 
-    private bool IsPublicPage()
-    {
-        var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
-        return path.Equals("/login", StringComparison.OrdinalIgnoreCase)
-            || path.Equals("/register", StringComparison.OrdinalIgnoreCase);
-    }
-
+    private bool leaving;
     private bool countersLoaded;
 
     private void OnCountersChanged() => _ = InvokeAsync(StateHasChanged);
@@ -48,71 +45,49 @@
     public void Dispose() => Counters.Changed -= OnCountersChanged;
 }
 
-<div class="app-shell">
-    <header class="app-topbar">
-        <div class="app-topbar-inner d-flex align-items-center justify-content-between">
-            <a class="brand-mark" href="/feed">
-                <BrandMark />
-                <span class="brand-name">5CA <span>Connect</span></span>
-            </a>
-            @if (AuthTokenStore.IsAuthenticated)
-            {
+@* Nothing of the site is shown before knowing who is there. *@
+@if (!AuthTokenStore.IsReady || !AuthTokenStore.IsAuthenticated)
+{
+    <main class="auth-page"><BrandMark Class="loading-mark" /></main>
+}
+else
+{
+    <div class="app-shell">
+        <header class="app-topbar">
+            <div class="app-topbar-inner d-flex align-items-center justify-content-between">
+                <a class="brand-mark" href="/feed">
+                    <BrandMark />
+                    <span class="brand-name">5CA <span>Connect</span></span>
+                </a>
                 <SearchBox />
-            }
-            <div class="d-flex align-items-center gap-2">
-                @if (AuthTokenStore.IsAuthenticated)
-                {
+                <div class="d-flex align-items-center gap-2">
                     <a class="d-flex align-items-center gap-2 author-link" href="/profile">
                         <Avatar UserId="@(AuthTokenStore.UserId ?? Guid.Empty)" Name="@AuthTokenStore.DisplayName" Class="avatar-sm" />
                         <span class="small topbar-extra">@(AuthTokenStore.DisplayName ?? "there")</span>
                     </a>
-                }
-                @if (AuthTokenStore.IsAuthenticated)
-                {
                     <TopbarIcons />
-                }
-                <ThemeToggle Class="icon-button topbar-extra" />
-                <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
-                @if (AuthTokenStore.IsAuthenticated)
-                {
+                    <ThemeToggle Class="icon-button topbar-extra" />
+                    <a class="btn btn-primary btn-sm" href="/feed">Create post</a>
                     <button class="btn btn-outline-secondary btn-sm topbar-extra" @onclick="LogoutAsync">Log out</button>
-                }
+                </div>
             </div>
+        </header>
+
+        <div class="app-body">
+            <aside class="app-sidebar">
+                <NavMenu UnreadNotifications="@Counters.Notifications" UnreadConversations="@Counters.Conversations"
+                         IsAdmin="@AuthTokenStore.IsAdmin" OnLogout="LogoutAsync" />
+            </aside>
+
+            <main class="app-main">
+                <article class="content">
+                    @Body
+                </article>
+            </main>
         </div>
-    </header>
-
-    <div class="app-body">
-        <aside class="app-sidebar">
-            <NavMenu UnreadNotifications="@Counters.Notifications" UnreadConversations="@Counters.Conversations" IsAdmin="@AuthTokenStore.IsAdmin"
-                     IsAuthenticated="@AuthTokenStore.IsAuthenticated" OnLogout="LogoutAsync" />
-        </aside>
-
-        <main class="app-main">
-            <article class="content">
-            @if (!AuthTokenStore.IsReady)
-            {
-                <div class="social-card empty-state">Loading your session...</div>
-            }
-            else if (!AuthTokenStore.IsAuthenticated && !IsPublicPage())
-            {
-                <div class="social-card empty-state">Redirecting to sign in...</div>
-            }
-            else
-            {
-                @Body
-            }
-            </article>
-        </main>
     </div>
-</div>
 
-@if (AuthTokenStore.IsReady && AuthTokenStore.IsAuthenticated)
-{
     <ChatDock />
 }
 
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
-</div>
+<ErrorBar />
