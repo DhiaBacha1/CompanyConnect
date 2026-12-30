@@ -355,8 +355,8 @@ public sealed class DemoData(AppDbContext db, DateTime now)
         [
             (8, -1, "Online quiz night", "Four rounds, small prizes and a lot of laughs.", "Online", 3, 18),
             (4, -1, "Training: difficult conversations", "One hour of practice in small groups.", "Online", 6, 10),
-            (7, -1, "Sunday football", "All levels are welcome.", "Tunis", 9, 9),
-            (3, 3, "Friday tournament", "Bring your controller and your excuses.", "Online", 5, 19),
+            (7, -1, "Sunday football", "All levels are welcome.", "Tunis", DaysUntil(DayOfWeek.Sunday), 9),
+            (3, 3, "Friday tournament", "Bring your controller and your excuses.", "Online", DaysUntil(DayOfWeek.Friday), 19),
             (6, -1, "Welcome coffee", "Meet the newcomers.", "Online", -4, 9)
         ];
         foreach (var seed in seeds)
@@ -379,6 +379,9 @@ public sealed class DemoData(AppDbContext db, DateTime now)
                 });
         }
     }
+
+    private int DaysUntil(DayOfWeek day)
+        => 2 + ((int)day - (int)now.AddDays(2).DayOfWeek + 7) % 7;
 
     private void AddQuiz(List<User> people)
     {
