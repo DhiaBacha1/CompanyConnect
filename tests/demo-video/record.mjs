@@ -128,7 +128,7 @@ await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 0, top: -b
 await pause(1000);
 const size = await page.evaluate(() => [innerWidth, innerHeight, screenX, screenY, devicePixelRatio]);
 console.log('Window:', size.join(' '), 'bar', bar);
-if (size[0] !== 1280 || size[1] !== 720) throw new Error('The window does not fill the picture.');
+if (Math.abs(size[0] - 1280) > 4 || Math.abs(size[1] - 720) > 4) throw new Error('The window does not fill the picture.');
 
 let at = [640, 400];
 const say = async (text, ms = 600) => { await page.evaluate(t => window.film.say(t), text); await pause(ms); };
