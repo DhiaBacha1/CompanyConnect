@@ -133,7 +133,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 850; letter-spacing: -.01em; }
     background: linear-gradient(135deg, var(--cc-brand), #6a3df0);
 }
 .app-body { display: grid; grid-template-columns: 248px minmax(0, 1fr); max-width: 1440px; margin: auto; }
-.app-sidebar { position: sticky; top: 64px; align-self: start; height: calc(100vh - 64px); padding: 20px 14px; }
+.app-sidebar { position: sticky; top: 64px; align-self: start; height: calc(100vh - 64px); padding: 20px 14px; overflow-y: auto; scrollbar-width: thin; }
 .app-main { min-width: 0; padding: 28px clamp(16px, 4vw, 56px); }
 .content { padding: 0; }
 .page-heading { margin-bottom: 22px; }
@@ -207,7 +207,7 @@ h1, h2, h3, h4, h5, h6 { font-weight: 850; letter-spacing: -.01em; }
 
 @media (max-width: 850px) {
     .app-body { display: block; }
-    .app-sidebar { position: static; height: auto; padding: 10px 16px 0; }
+    .app-sidebar { position: static; height: auto; padding: 10px 16px 0; overflow-y: visible; }
     .nav-panel { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
     .nav-section-label { display: none; }
     .nav-link { flex: 0 0 auto; padding: 9px 12px; font-size: .9rem; }

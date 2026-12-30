@@ -38,6 +38,10 @@ public sealed class DemoDataTests : IDisposable
         Assert.False(await check.Comments.AnyAsync(c => c.CreatedAt > Now));
         Assert.False(await check.Reactions.AnyAsync(r => r.CreatedAt > Now));
 
+        var events = await check.SocialEvents.ToListAsync();
+        Assert.Equal(DayOfWeek.Friday, events.Single(e => e.Title == "Friday tournament").StartsAt.DayOfWeek);
+        Assert.Equal(DayOfWeek.Sunday, events.Single(e => e.Title == "Sunday football").StartsAt.DayOfWeek);
+
         var account = await check.Users.FirstAsync();
         Assert.Equal(PasswordVerificationResult.Success,
             new PasswordHasher<ApplicationUser>().VerifyHashedPassword(account, account.PasswordHash!, "local-only"));
