@@ -111,13 +111,24 @@ const browser = await chromium.launch({
     channel: 'chrome',
     headless: false,
     ignoreDefaultArgs: ['--enable-automation'],
-    args: ['--kiosk', '--window-position=0,0', `--window-size=${width},${height}`, '--force-device-scale-factor=1.5',
+    args: ['--window-position=0,0', '--window-size=1280,800', '--force-device-scale-factor=1.5',
         '--disable-infobars', '--test-type', '--hide-scrollbars', '--lang=en-US']
 });
 const context = await browser.newContext({ viewport: null, colorScheme: 'light', locale: 'en-US' });
 await context.addInitScript(decorate);
 const page = await context.newPage();
 page.setDefaultTimeout(20000);
+
+const cdp = await context.newCDPSession(page);
+const { windowId } = await cdp.send('Browser.getWindowForTarget');
+await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 0, top: 0, width: 1280, height: 800 } });
+await pause(1000);
+const bar = await page.evaluate(() => outerHeight - innerHeight);
+await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 0, top: -bar, width: 1280, height: 720 + bar } });
+await pause(1000);
+const size = await page.evaluate(() => [innerWidth, innerHeight, screenX, screenY, devicePixelRatio]);
+console.log('Window:', size.join(' '), 'bar', bar);
+if (size[0] !== 1280 || size[1] !== 720) throw new Error('The window does not fill the picture.');
 
 let at = [640, 400];
 const say = async (text, ms = 600) => { await page.evaluate(t => window.film.say(t), text); await pause(ms); };
@@ -190,7 +201,7 @@ const started = Date.now();
 const chapter = name => console.log(`${((Date.now() - started) / 1000).toFixed(1)}s ${name}`);
 
 try {
-    await pause(3300);
+    await pause(5000);
     await card();
     await pause(700);
 
@@ -267,7 +278,10 @@ try {
     await say('');
     await top();
     await menu('Events');
-    await say('Plan events in a shared calendar', 1900);
+    await say('Plan events in a shared calendar', 1200);
+    if (new Date().getDate() > 20) await click(page.getByRole('button', { name: 'Next month' }), 1500);
+    await show(page.locator('.calendar-event').first(), .4);
+    await pause(1200);
 
     chapter('chat');
     await lucasBox.pressSequentially('Hey Alex! Are you coming to the quiz night?', { delay: 15 });
