@@ -4,6 +4,7 @@ using CompanyConnect.Application.Quizzes;
 using CompanyConnect.Domain.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Group = CompanyConnect.Domain.Entities.Group;
 
 namespace CompanyConnect.Infrastructure;
 
