@@ -1,0 +1,80 @@
+name: Demo video
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/demo-video]
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      Admin__Emails__0: alex.taylor@example.com
+      Demo__Password: Ci-only-demo
+      ConnectionStrings__Default: Server=localhost,1433;Database=CompanyConnect;User Id=sa;Password=Ci-only-Passw0rd;TrustServerCertificate=True
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Ci-only-Passw0rd
+        ports: ['1433:1433']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: echo "Jwt__Key=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+      - run: dotnet build CompanyConnect.slnx
+      - name: Install the recording tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg xvfb fonts-noto-color-emoji
+          npm install --no-save --prefix tests/demo-video playwright-core@1
+      - name: Create the database
+        run: |
+          dotnet tool install --global dotnet-ef
+          for i in $(seq 12); do
+            dotnet ef database update --no-build --project src/CompanyConnect.Infrastructure --startup-project src/CompanyConnect.Api && exit 0
+            sleep 5
+          done
+          exit 1
+      - name: Record
+        run: |
+          run() { dotnet run --no-build --launch-profile http --project "$@"; }
+          run src/CompanyConnect.Api > api.log 2>&1 &
+          run src/CompanyConnect.Web > web.log 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5279/health/ready
+          curl -sf --retry 30 --retry-delay 1 --retry-connrefused http://localhost:5284/health/live
+          node tests/demo-video/record.mjs register
+          run src/CompanyConnect.Api -- --seed-demo > seed.log 2>&1 || { tail -40 seed.log; exit 1; }
+          grep 'Demo data ready' seed.log
+          xvfb-run -a -s "-screen 0 1920x1080x24" node tests/demo-video/record.mjs
+      - name: Encode
+        run: |
+          mkdir -p video
+          ffmpeg -y -loglevel error -i raw.mkv -c:v libx264 -preset slow -crf 21 -pix_fmt yuv420p -movflags +faststart "video/5CA Connect demo.mp4"
+          ls -lh video
+      - if: failure()
+        run: |
+          mkdir -p video
+          cp video-failure.png video/ || true
+          tail -n 40 api.log web.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-video
+          path: video
+      - name: Keep a copy on a temporary branch
+        if: always() && github.event_name == 'push'
+        run: |
+          cd video
+          git init -q
+          git config user.name "Demo recorder"
+          git config user.email "recorder@example.com"
+          git add -A
+          git commit -qm "Demo video"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/temp/demo-video
