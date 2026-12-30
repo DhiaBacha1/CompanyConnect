@@ -161,7 +161,7 @@ async function show(locator, place = .42) {
 }
 
 async function click(locator, after = 700) {
-    await show(locator);
+    if (!await locator.evaluate(element => Boolean(element.closest('.app-topbar, .app-sidebar, .chat-dock')))) await show(locator);
     const box = await locator.boundingBox();
     const to = [box.x + Math.min(box.width / 2, 160), box.y + box.height / 2];
     const steps = Math.max(14, Math.min(34, Math.round(Math.hypot(to[0] - at[0], to[1] - at[1]) / 22)));
@@ -184,7 +184,17 @@ async function type(locator, text) {
     await pause(350);
 }
 
-const menu = name => click(page.locator('.nav-panel a.nav-link', { hasText: name }).first(), 1200);
+async function menu(name) {
+    const link = page.locator('.nav-panel a.nav-link', { hasText: name }).first();
+    await link.evaluate(element => {
+        const side = element.closest('.app-sidebar');
+        const [box, frame] = [element.getBoundingClientRect(), side.getBoundingClientRect()];
+        if (box.bottom > frame.bottom - 20 || box.top < frame.top)
+            side.scrollBy({ top: box.top - frame.top - frame.height / 2, behavior: 'smooth' });
+    });
+    await pause(500);
+    await click(link, 1200);
+}
 
 await page.goto(`${base}/login`);
 const signIn = page.getByRole('button', { name: 'Sign in' });
