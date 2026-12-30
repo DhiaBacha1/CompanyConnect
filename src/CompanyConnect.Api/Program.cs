@@ -100,6 +100,8 @@ builder.Services.AddScoped<CountUnreadNotificationsHandler>();
 builder.Services.AddScoped<MarkNotificationReadHandler>();
 
 var app = builder.Build();
+if (await DemoCommand.RunAsync(app, args))
+    return;
 await AdminSeeder.SeedAsync(app.Services, app.Configuration, app.Logger);
 
 // Configure the HTTP request pipeline.

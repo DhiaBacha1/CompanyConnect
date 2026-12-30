@@ -68,6 +68,16 @@ jobs:
         run: |
           npm install --no-save --prefix tests/e2e playwright-core@1
           node tests/e2e/smoke.mjs
+      - name: Try the demo data
+        env:
+          Demo__Password: Ci-only-demo
+        run: |
+          seed() { dotnet run --no-build --project src/CompanyConnect.Api --launch-profile http -- "$1"; }
+          seed --seed-demo
+          seed --seed-demo
+          node tests/e2e/demo.mjs
+          seed --remove-demo
+          if ConnectionStrings__Default="Server=example.database.windows.net;Database=x" seed --seed-demo; then exit 1; fi
       - if: always()
         run: cat api.log web.log
       - if: always()

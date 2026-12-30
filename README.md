@@ -55,6 +55,26 @@ Toutes les commandes se lancent dans PowerShell, à la racine du dépôt.
 
 L'interface est sur http://localhost:5284 et l'API sur http://localhost:5279. Le compte créé avec l'e-mail de l'étape 2 reçoit le rôle Admin.
 
+### Remplir le site avec des données de démo
+
+Arrêter l'API, puis :
+
+```powershell
+dotnet run --project src/CompanyConnect.Api --launch-profile http -- --seed-demo
+```
+
+La commande crée 12 collègues fictifs, des groupes, des publications, des commentaires, des kudos, des événements et un quiz. Elle ajoute aussi les comptes déjà inscrits aux groupes de démo. La relancer remet les données de démo à neuf.
+
+Pour se connecter avec un compte fictif (par exemple `lucas.moreau@demo.example.com`), choisir d'abord un mot de passe local :
+
+```powershell
+dotnet user-secrets set "Demo:Password" "<mot de passe local>" --project src/CompanyConnect.Api
+```
+
+Pour tout retirer, utiliser `--remove-demo` à la place de `--seed-demo`. Vos commentaires sur les publications de démo et vos publications dans les groupes de démo sont supprimés avec elles ; le reste de vos données est conservé.
+
+La commande refuse de s'exécuter hors de l'environnement Development ou sur une base qui n'est pas locale.
+
 ### Garder les données d'une ancienne installation
 
 Les premières versions utilisaient la base `master`. Pour continuer à lire ces données en local :
