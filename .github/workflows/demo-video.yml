@@ -13,7 +13,7 @@ jobs:
     env:
       ASPNETCORE_ENVIRONMENT: Development
       Admin__Emails__0: alex.taylor@example.com
-      Demo__Password: Ci-only-demo
+      Demo__Password: Ci-only-demo1
       ConnectionStrings__Default: Server=localhost,1433;Database=CompanyConnect;User Id=sa;Password=Ci-only-Passw0rd;TrustServerCertificate=True
     services:
       sql:
