@@ -2,14 +2,12 @@ name: Demo video
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/demo-video]
 
 jobs:
   record:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     env:
       ASPNETCORE_ENVIRONMENT: Development
       Admin__Emails__0: alex.taylor@example.com
@@ -68,13 +66,3 @@ jobs:
         with:
           name: demo-video
           path: video
-      - name: Keep a copy on a temporary branch
-        if: always() && github.event_name == 'push'
-        run: |
-          cd video
-          git init -q
-          git config user.name "Demo recorder"
-          git config user.email "recorder@example.com"
-          git add -A
-          git commit -qm "Demo video"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/temp/demo-video
